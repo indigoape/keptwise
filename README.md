@@ -20,41 +20,57 @@ Your data never leaves your computer. There are no accounts, no cloud and no ban
 > and the ISA allowance is tracked. Support for other currencies and tax years is
 > planned. If you'd like it for your country, see [Contributing](https://github.com/indigoape/keptwise/blob/main/CONTRIBUTING.md).
 
-## Try it
+## Install it
 
-You need [uv](https://docs.astral.sh/uv/). It installs the right Python for you.
+Download the file for your computer and open it. There's nothing else to install.
 
-```sh
-# macOS
-brew install uv
-# macOS and Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
+| | Download | Then |
+|---|---|---|
+| **Mac** | [Keptwise-mac.dmg](https://github.com/indigoape/keptwise/releases/latest/download/Keptwise-mac.dmg) | Open it and drag Keptwise into Applications |
+| **Windows** | [Keptwise-windows.msi](https://github.com/indigoape/keptwise/releases/latest/download/Keptwise-windows.msi) | Open it and follow the steps |
+| **Ubuntu 24.04, Linux Mint 22** | [Keptwise-linux.deb](https://github.com/indigoape/keptwise/releases/latest/download/Keptwise-linux.deb) | Open it and choose Install |
 
-Then try it with a made-up year of data:
+Start Keptwise like any other app. A small window appears and Keptwise opens in your web
+browser. Close the window when you're done. To look around first, choose **Try it with
+made-up data**: it's kept apart from your own.
+
+### The first time you open it
+
+Your computer will warn you that it doesn't know who made Keptwise. That's because the
+files aren't signed yet, which needs a paid or approved developer account. Only carry on if
+you downloaded it from the links above.
+
+- **Mac:** open Keptwise and close the warning. Then open **System Settings**, choose
+  **Privacy & Security**, scroll down and choose **Open Anyway**.
+- **Windows:** if you see "Windows protected your PC", choose **More info**, then **Run
+  anyway**.
+
+### Updating
+
+In the Keptwise window, choose **Help**, then **Check for updates**. Download the new file and
+install it over the old one. Your data stays where it is.
+
+### With a terminal, on any system
+
+If you use [uv](https://docs.astral.sh/uv/), try Keptwise with made-up data, or install it:
 
 ```sh
 uvx keptwise demo
-```
 
-When you're ready to use it for real, install it and start it:
-
-```sh
 uv tool install keptwise
 keptwise serve
 ```
 
-Update it later with `uv tool upgrade keptwise`. If you prefer pipx, `pipx install
-keptwise` works too.
+Update it later with `uv tool upgrade keptwise`. `pipx install keptwise` works too. The app
+and the commands use the same data, so you can switch between them.
 
 The demo uses its own database, on port 8766, so it never mixes with your data. Run it
 again any time to start it afresh, and stop it with `keptwise stop --port 8766`.
 
-`keptwise serve` opens <http://127.0.0.1:8765> in your browser. A short setup asks for
-your bank, what you invest in and whether you want a password (all optional), then you
-import your first statement.
+### Setting up
+
+The first time, a short setup asks for your bank, what you invest in and whether you want a
+password (all optional), then you import your first statement.
 
 ## How it works
 
@@ -120,13 +136,11 @@ Your data goes in your user data folder:
 - Windows: `%APPDATA%\Keptwise`
 
 If you run Keptwise from a clone of this repository instead, it uses `data/keptwise.db`
-inside that folder. Settings shows the exact path. Set `KEPTWISE_DB=/path/to/file.db` to choose your own.
+inside that folder, and so does double-clicking `Keptwise.command` there on a Mac. To move
+that data to the app, close Keptwise and copy the file to the folder above.
+
+Settings shows the exact path. Set `KEPTWISE_DB=/path/to/file.db` to choose your own.
 Daily backups go in a `backups` folder next to the database, and the newest 30 are kept.
-
-## Starting it without a terminal (macOS)
-
-In a clone of this repository, double-click `Keptwise.command` in Finder. The first time, right-click it and choose
-**Open**. Close the window to stop the app.
 
 ## Command line
 
@@ -164,8 +178,7 @@ independent of any third party.
 git clone https://github.com/indigoape/keptwise.git
 cd keptwise
 uv run pytest                      # tests
-uv run ruff check .                # lint
-uv run ruff format .               # format
+uvx prek run --all-files           # lint, format and type checks
 uv run keptwise serve --debug      # auto-reload while editing
 ```
 
@@ -186,8 +199,11 @@ src/keptwise/
   dates.py        date formatting that works on every system
   demo.py         the made-up year behind `keptwise demo`
   db.py           SQLite schema, migrations and backups
+  server.py       the local web server, shared by the command line and the app
   cli.py          command line
   web/            Flask app: views, templates, CSS, SVG charts
+src/keptwise_desktop/
+                  the desktop app's window, packaged with Briefcase
 tests/            pytest suite with made-up statements
 ```
 

@@ -101,14 +101,17 @@ jobs:
       - name: Install and start it
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy xvfb xdotool ./Keptwise-linux.deb
+          sudo apt-get install -qy xvfb openbox wmctrl ./Keptwise-linux.deb
           Xvfb :99 &
           export DISPLAY=:99
-          BROWSER=true keptwise-desktop &
+          sleep 2
+          openbox &
+          BROWSER=true /usr/bin/keptwise-desktop 2>&1 | tee app.log &
           python3 packaging/check_app.py started
           ls ~/.local/share/keptwise/keptwise.db
-          xdotool search --name '^Keptwise$' windowclose
+          wmctrl -c Keptwise
           python3 packaging/check_app.py stopped
+          if grep -i 'icon' app.log; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Keptwise-linux

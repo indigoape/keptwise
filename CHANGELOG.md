@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A desktop app for Mac, Windows, and Ubuntu 24.04 or Linux Mint 22: download it and
+  double-click, with no terminal. It uses the same data as `keptwise serve`.
+- The app can try the made-up data, and reset a forgotten password from its **Help** menu.
+- Fixed an error page when the transactions address had an unexpected extra part.
+
 ## 1.3.0 (2026-10-21)
 
 - An optional password. Setup offers one, and Settings can add, change or remove it.
