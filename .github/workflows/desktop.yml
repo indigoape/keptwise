@@ -47,8 +47,17 @@ jobs:
           open -a Keptwise
           python3 packaging/check_app.py started
           ls "$HOME/Library/Application Support/Keptwise/keptwise.db"
+          osascript -e 'tell application "Keptwise" to activate' || true
+          sleep 3
+          screencapture -x window-mac.png || true
           osascript -e 'quit app "Keptwise"'
           python3 packaging/check_app.py stopped
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: window-mac
+          path: window-mac.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Keptwise-mac
@@ -77,9 +86,21 @@ jobs:
           python packaging/check_app.py started
           if ($LASTEXITCODE) { exit 1 }
           Get-Item "$env:APPDATA\Keptwise\keptwise.db"
+          Start-Sleep 3
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD\window-windows.png")
           $app.CloseMainWindow()
           python packaging/check_app.py stopped
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: window-windows
+          path: window-windows.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Keptwise-windows
@@ -126,6 +147,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: Keptwise-*
           path: files
           merge-multiple: true
       - name: Add the files to the release
