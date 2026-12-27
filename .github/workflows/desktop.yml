@@ -44,13 +44,14 @@ jobs:
           hdiutil detach /tmp/keptwise
           codesign --verify --deep --strict /Applications/Keptwise.app
           lipo -archs /Applications/Keptwise.app/Contents/MacOS/*
-          open -a Keptwise
+          open /Applications/Keptwise.app
           python3 packaging/check_app.py started
           ls "$HOME/Library/Application Support/Keptwise/keptwise.db"
-          osascript -e 'tell application "Keptwise" to activate' || true
+          sleep 5
+          open /Applications/Keptwise.app  # bring it in front of the browser
           sleep 3
           screencapture -x window-mac.png || true
-          osascript -e 'quit app "Keptwise"'
+          osascript -e 'quit app id "dev.indigoape.keptwise-desktop"'
           python3 packaging/check_app.py stopped
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -86,7 +87,9 @@ jobs:
           python packaging/check_app.py started
           if ($LASTEXITCODE) { exit 1 }
           Get-Item "$env:APPDATA\Keptwise\keptwise.db"
-          Start-Sleep 3
+          Start-Sleep 5
+          Stop-Process -Name msedge -Force -ErrorAction SilentlyContinue  # it covers the window
+          Start-Sleep 1
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height

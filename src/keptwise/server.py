@@ -45,6 +45,9 @@ class LocalServer:
         self._finished = threading.Event()
         flask_app.before_request(self._touch)
         flask_app.config["SHUTDOWN"] = self.stop
+        # Windows would let two programs share the port, so check first.
+        if sys.platform == "win32" and _free_port(host, port) is None:
+            raise OSError(f"Port {port} is already in use, or can't be used.")
         try:
             self._server = make_server(host, port, flask_app, threaded=True)
         except SystemExit as exc:  # how Werkzeug reports a port it can't use
@@ -125,13 +128,20 @@ def _ask(url: str, challenge: str) -> str | None:
 
 def choose_port(preferred: int) -> int:
     """``preferred`` if nothing is using it, otherwise any free port."""
-    for port in (preferred, 0):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            if sys.platform != "win32":  # on Windows this would share a port in use
-                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                probe.bind((LOCAL_HOST, port))
-            except OSError:
-                continue
-            return probe.getsockname()[1]
-    raise OSError("No free port on this computer.")
+    port = _free_port(LOCAL_HOST, preferred) or _free_port(LOCAL_HOST, 0)
+    if port is None:
+        raise OSError("No free port on this computer.")
+    return port
+
+
+def _free_port(host: str, port: int) -> int | None:
+    """``port`` (or any, for 0) if it can be listened on, otherwise None."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as probe:
+        if sys.platform != "win32":  # on Windows this would share a port in use
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return None
+        return probe.getsockname()[1]
