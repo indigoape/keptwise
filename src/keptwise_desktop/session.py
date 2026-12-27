@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import sqlite3
 import threading
+import time
+from contextlib import suppress
 from pathlib import Path
 
 from keptwise import auth, demo
@@ -36,14 +39,20 @@ class Session:
         self.desktop = Desktop()  # what the pages can ask the window to do
         self._port = port
         self._demo_port = demo_port
+        self._idle_timeout: float = 0
         self._main: LocalServer | None = None
         self._demo: LocalServer | None = None
         self._opening = threading.Lock()  # the menu and the pages both open the demo
 
     def show_existing(self) -> bool:
         """If the app is already open with this data, bring its window to the front."""
-        url = self._already_serving()
-        return url is not None and ask_to_show(url)
+        deadline = time.monotonic() + 5
+        while url := self._already_serving():
+            shown = ask_to_show(url)
+            if shown is not None or time.monotonic() > deadline:
+                return bool(shown)
+            time.sleep(0.1)  # it's closing, so start afresh once it has gone
+        return False
 
     def open(self, *, idle_timeout: float = 0) -> str:
         """Your own data."""
@@ -52,8 +61,10 @@ class Session:
                 return self._main.url
             if url := self._already_serving():  # by `keptwise serve`
                 return url
+            self._idle_timeout = idle_timeout
             self._main = self._start(self.db_path, self._port, self.desktop, idle_timeout)
-            self._remember(self._main.url)
+            with suppress(OSError, sqlite3.Error):  # it works without
+                self._remember(self._main.url)
             return self._main.url
 
     def open_demo(self) -> str:
@@ -71,7 +82,7 @@ class Session:
                 demo.build(conn)
             finally:
                 conn.close()
-            self._demo = self._start(path, self._demo_port, Desktop())
+            self._demo = self._start(path, self._demo_port, Desktop(), self._idle_timeout)
             return self._demo.url
 
     def reset_password(self) -> None:
@@ -82,9 +93,11 @@ class Session:
             conn.close()
 
     def wait(self) -> None:
-        """Until your own data's server stops, if this app started it."""
+        """Until what this app started has stopped."""
         if self._main:
             self._main.wait(None)
+        if self._demo:
+            self._demo.wait(None)
 
     def close(self) -> None:
         """Stop what this app started, and nothing else."""

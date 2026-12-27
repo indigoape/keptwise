@@ -20,7 +20,7 @@
       <p class="hint">Forgotten it? <button class="button small" type="submit">Reset password</button></p>
     </form>
   {% else %}
-    <p class="hint">Forgotten it? Run <code>keptwise password --remove</code> in a terminal on this computer.</p>
+    <p class="hint">Forgotten it? Run <code>{{ 'uvx ' if config.DESKTOP }}keptwise password --remove</code> in a terminal on this computer.</p>
   {% endif %}
 </section>
 {% endblock %}

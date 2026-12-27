@@ -10,6 +10,7 @@ import socket
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from contextlib import suppress
 from pathlib import Path
@@ -118,11 +119,16 @@ def is_serving(url: str, db_path: Path | str) -> bool:
     return answer is not None and hmac.compare_digest(answer, proof(secret, challenge))
 
 
-def ask_to_show(url: str) -> bool:
-    """Ask the desktop app at ``url`` to show its window. False if it has none."""
+def ask_to_show(url: str) -> bool | None:
+    """Ask the desktop app at ``url`` to show its window.
+
+    False if it has none, None if it's closing.
+    """
     request = urllib.request.Request(url + "desktop/show", method="POST")
     try:
         _DIRECT.open(request, timeout=5).close()
+    except urllib.error.HTTPError as error:
+        return None if error.code == 503 else False
     except (OSError, http.client.HTTPException):
         return False
     return True

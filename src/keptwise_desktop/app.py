@@ -70,7 +70,16 @@ class DesktopApp:
         finally:
             self.session.close()
 
-    def show(self) -> None:
+    def show(self) -> bool:
+        """Show the window, without waiting for it. False if the app is closing."""
+        if self.window is None:
+            return True  # about to be drawn
+        if not webview.windows:
+            return False
+        threading.Thread(target=self._show, daemon=True).start()
+        return True
+
+    def _show(self) -> None:
         """Bring the window to the front, or open it again if it's been closed."""
         with self._opening:
             if self.window and self.window in webview.windows:
@@ -151,8 +160,9 @@ class DesktopApp:
             self.window.run_js(f"alert({json.dumps(message)})")
 
 
-def _browse(url: str) -> None:
+def _browse(url: str) -> bool:
     webbrowser.open(url)
+    return True
 
 
 def bring_forward(window: webview.Window) -> None:
@@ -171,7 +181,7 @@ def create_window(
         html=page,
         width=size[0],
         height=size[1],
-        min_size=(380, 480),
+        min_size=(380, min(480, size[1])),
         text_select=True,
         zoomable=True,
     )
@@ -189,8 +199,11 @@ def screen_size() -> tuple[int, int]:
         user32 = ctypes.windll.user32
         scale = user32.GetDpiForSystem() / 96
         return int(user32.GetSystemMetrics(0) / scale), int(user32.GetSystemMetrics(1) / scale)
-    screen = webview.screens[0]
-    return screen.width, screen.height
+    # Which one is the main screen isn't said, so allow for the smallest.
+    screens = [(screen.width, screen.height) for screen in webview.screens]
+    if not screens:
+        return SIZE[0], SIZE[1] + BARS
+    return min(width for width, _ in screens), min(height for _, height in screens)
 
 
 def icon() -> Path:

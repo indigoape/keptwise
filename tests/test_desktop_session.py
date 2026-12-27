@@ -1,6 +1,7 @@
 """What the desktop app does behind its buttons, without a window."""
 
 import socket
+import sqlite3
 import threading
 import urllib.request
 from pathlib import Path
@@ -157,7 +158,7 @@ def test_is_found_again_when_the_usual_port_was_taken(tmp_path):
         port = other_program.getsockname()[1]
         first = Session(tmp_path / "keptwise.db", port=port)
         shown = []
-        first.desktop.show = lambda: shown.append(True)
+        first.desktop.show = lambda: shown.append(True) or True
         try:
             url = first.open()
             second = Session(tmp_path / "keptwise.db", port=port)
@@ -166,3 +167,28 @@ def test_is_found_again_when_the_usual_port_was_taken(tmp_path):
             assert shown == [True]
         finally:
             first.close()
+
+
+def test_opens_even_if_it_cannot_note_where(session, monkeypatch):
+    def locked(_url):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(session, "_remember", locked)
+    assert "Set up Keptwise" in fetch(session.open())
+
+
+def test_waits_for_a_closing_app_then_starts_afresh(tmp_path):
+    db, port = tmp_path / "keptwise.db", server.choose_port(0)
+    closing = Session(db, port=port)
+    closing.desktop.show = lambda: False
+    closing.open()
+    timer = threading.Timer(0.5, closing.close)
+    timer.start()
+    afresh = Session(db, port=port)
+    assert not afresh.show_existing()
+    try:
+        assert "Set up Keptwise" in fetch(afresh.open())
+        assert afresh._main
+    finally:
+        timer.join()
+        afresh.close()

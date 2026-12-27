@@ -45,8 +45,8 @@ class Desktop:
     """The desktop app's version, and what the pages can ask its window to do."""
 
     version: str = ""
-    show: Callable[[], None] | None = None
-    open_demo: Callable[[], None] | None = None
+    show: Callable[[], bool] | None = None  # False if it's closing
+    open_demo: Callable[[], object] | None = None
     reset_password: Callable[[], None] | None = None
 
 

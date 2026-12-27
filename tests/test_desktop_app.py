@@ -3,6 +3,7 @@
 import sqlite3
 import sys
 import threading
+import time
 import urllib.request
 from types import SimpleNamespace
 
@@ -112,6 +113,7 @@ def test_starting_it_again_shows_the_first_window(app, toolkit):
     def start_again():
         second = desktop.DesktopApp(Session(app.session.db_path, port=app.session._port))
         second.run()
+        wait_until(lambda: toolkit.windows[0].shown)
 
     toolkit.while_open = start_again
     app.run()
@@ -167,6 +169,36 @@ def post(url):
     urllib.request.urlopen(urllib.request.Request(url, method="POST"), timeout=5).close()
 
 
+def wait_until(true):
+    deadline = time.monotonic() + 5
+    while not true():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
+def test_a_closing_app_is_not_asked_for_its_window(app, toolkit):
+    def close_everything():
+        toolkit.windows.clear()
+        url = f"http://127.0.0.1:{app.session._port}/"
+        assert server.ask_to_show(url) is None
+
+    toolkit.while_open = close_everything
+    app.run()
+
+
+def test_uses_its_usual_size_if_there_is_no_screen(monkeypatch):
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(desktop, "webview", SimpleNamespace(screens=[]))
+    assert desktop.fit(*desktop.screen_size()) == desktop.SIZE
+
+
+def test_allows_for_the_smallest_screen(monkeypatch):
+    screens = [SimpleNamespace(width=3840, height=2160), SimpleNamespace(width=1366, height=768)]
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(desktop, "webview", SimpleNamespace(screens=screens))
+    assert desktop.screen_size() == (1366, 768)
+
+
 def close(toolkit, window):
     """What pywebview does when you close one of several windows."""
     toolkit.windows.remove(window)
@@ -197,6 +229,7 @@ def test_starting_again_reopens_a_closed_window(app, toolkit):
         app.open_demo()
         close(toolkit, toolkit.windows[0])
         desktop.DesktopApp(Session(app.session.db_path, port=app.session._port)).run()
+        wait_until(lambda: len(toolkit.windows) == 2)
 
     toolkit.while_open = close_then_start_again
     app.run()
@@ -328,10 +361,12 @@ def test_the_browser_version_does_what_its_pages_offer(app, toolkit, monkeypatch
         if len(toolkit.browser) > 1:
             return
         with urllib.request.urlopen(url, timeout=5) as page:
-            assert "keptwise password --remove" in page.read().decode()
+            assert "uvx keptwise password --remove" in page.read().decode()
         desktop.DesktopApp(Session(app.session.db_path, port=app.session._port)).run()
         app.session.desktop.open_demo()  # what the pages' button calls
         post(url + "shutdown")
+        assert server.is_running(toolkit.browser[2])  # still there to look around
+        post(toolkit.browser[2] + "shutdown")
 
     monkeypatch.setattr(desktop.webbrowser, "open", browse)
     app.run()

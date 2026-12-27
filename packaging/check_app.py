@@ -27,7 +27,12 @@ def fetch(path: str) -> str | None:
 
 def pages_load() -> bool:
     """A page needs the templates and the database; the style sheet, the static files."""
-    return "Set up Keptwise" in (fetch("setup") or "") and bool(fetch("static/app.css"))
+    global problem
+    page = fetch("setup")
+    if page is not None and "Set up Keptwise" not in page:
+        problem = f"setup: not the expected page, but {page[:200]!r}"
+        return False
+    return page is not None and bool(fetch("static/app.css"))
 
 
 def wait_until(up: bool) -> None:

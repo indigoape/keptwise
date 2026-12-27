@@ -159,8 +159,7 @@ def desktop_show():
     show = _desktop().show
     if not is_loopback(request.remote_addr) or show is None:
         abort(404)
-    show()
-    return "", 204
+    return "", 204 if show() else 503
 
 
 @bp.post("/desktop/demo")
