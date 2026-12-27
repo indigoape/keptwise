@@ -75,6 +75,28 @@ def test_a_port_in_use_is_an_ordinary_error(running, tmp_path):
         server.LocalServer(create_app(tmp_path / "other.db"), port=port)
 
 
+def test_never_looks_up_this_computers_name(tmp_path, monkeypatch):
+    """macOS asks to "find devices on local networks" if we do."""
+
+    def lookup(*_):
+        raise AssertionError("looked up a name on the network")
+
+    monkeypatch.setattr(socket, "getfqdn", lookup)
+    monkeypatch.setattr(socket, "gethostbyaddr", lookup)
+    local = server.LocalServer(create_app(tmp_path / "keptwise.db"), port=server.choose_port(0))
+    local.start()
+    assert server.is_running(local.url)
+    local.stop()
+    local.wait()
+
+
+def test_a_web_proxy_is_not_used_for_this_computer(running, monkeypatch):
+    _, local = running
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.delenv("no_proxy", raising=False)
+    assert server.is_running(local.url)
+
+
 def test_nothing_running_serves_nothing(tmp_path):
     url = f"http://127.0.0.1:{server.choose_port(0)}/"
     assert not server.is_serving(url, tmp_path / "keptwise.db")

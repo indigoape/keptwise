@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import urllib.request
+from contextlib import suppress
 from pathlib import Path
 
 from flask import Flask
@@ -22,6 +23,9 @@ from .web import PROOF_HEADER, proof
 LOCAL_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765  # 5000 clashes with AirPlay Receiver on macOS
 DEMO_PORT = DEFAULT_PORT + 1
+
+# Straight to this computer, even where a work or school network sets a web proxy.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class LocalServer:
@@ -45,13 +49,10 @@ class LocalServer:
         self._finished = threading.Event()
         flask_app.before_request(self._touch)
         flask_app.config["SHUTDOWN"] = self.stop
-        # Windows would let two programs share the port, so check first.
-        if sys.platform == "win32" and _free_port(host, port) is None:
-            raise OSError(f"Port {port} is already in use, or can't be used.")
-        try:
-            self._server = make_server(host, port, flask_app, threaded=True)
-        except SystemExit as exc:  # how Werkzeug reports a port it can't use
-            raise OSError(f"Port {port} is already in use, or can't be used.") from exc
+        # We open the port, because Werkzeug would then look up this computer's name, which
+        # makes macOS ask to "find devices on local networks".
+        with _listen(host, port) as listening:
+            self._server = make_server(host, port, flask_app, threaded=True, fd=listening.fileno())
 
     @property
     def running(self) -> bool:
@@ -120,7 +121,7 @@ def is_serving(url: str, db_path: Path | str) -> bool:
 def _ask(url: str, challenge: str) -> str | None:
     """The proof given by the Keptwise at ``url`` ("" from older versions), or None."""
     try:
-        with urllib.request.urlopen(f"{url}healthz?challenge={challenge}", timeout=1) as response:
+        with _DIRECT.open(f"{url}healthz?challenge={challenge}", timeout=1) as response:
             return response.headers.get(PROOF_HEADER, "") if response.read() == b"ok" else None
     except (OSError, http.client.HTTPException):  # nothing there, or not a web server
         return None
@@ -128,20 +129,23 @@ def _ask(url: str, challenge: str) -> str | None:
 
 def choose_port(preferred: int) -> int:
     """``preferred`` if nothing is using it, otherwise any free port."""
-    port = _free_port(LOCAL_HOST, preferred) or _free_port(LOCAL_HOST, 0)
-    if port is None:
-        raise OSError("No free port on this computer.")
-    return port
+    for port in (preferred, 0):
+        with suppress(OSError), _listen(LOCAL_HOST, port) as probe:
+            return probe.getsockname()[1]
+    raise OSError("No free port on this computer.")
 
 
-def _free_port(host: str, port: int) -> int | None:
-    """``port`` (or any, for 0) if it can be listened on, otherwise None."""
-    family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    with socket.socket(family, socket.SOCK_STREAM) as probe:
-        if sys.platform != "win32":  # on Windows this would share a port in use
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            probe.bind((host, port))
-        except OSError:
-            return None
-        return probe.getsockname()[1]
+def _listen(host: str, port: int) -> socket.socket:
+    """Open ``port``, or raise OSError if another program has it."""
+    listening = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
+    if sys.platform == "win32":  # otherwise two programs can share it
+        listening.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:  # otherwise it can't be used again straight after stopping
+        listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        listening.bind((host, port))
+        listening.listen()
+    except OSError as exc:
+        listening.close()
+        raise OSError(f"Port {port} is already in use, or can't be used.") from exc
+    return listening
