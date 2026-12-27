@@ -37,7 +37,7 @@ from ..rules import (
     suggest_pattern,
     validate_pattern,
 )
-from . import get_db, is_loopback
+from . import DATABASE_HEADER, database_tag, get_db, is_loopback
 from .charts import Bar
 
 bp = Blueprint("main", __name__)
@@ -128,7 +128,7 @@ def reminder_ics():
 
 @bp.get("/healthz")
 def healthz():
-    return "ok"
+    return "ok", {DATABASE_HEADER: database_tag(_db_path())}
 
 
 @bp.post("/shutdown")

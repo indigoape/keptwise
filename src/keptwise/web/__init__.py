@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import secrets
 import sqlite3
@@ -20,6 +21,9 @@ from ..seed import seed
 from .charts import CHART_HELPERS
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+# Sent by /healthz, so the desktop app can tell its own Keptwise from another account's.
+DATABASE_HEADER = "Keptwise-Database"
 
 # Pages that work without logging in. /shutdown only answers this computer.
 OPEN_ENDPOINTS = {"main.login", "main.healthz", "main.shutdown", "static"}
@@ -40,19 +44,30 @@ def is_loopback(address: str | None) -> bool:
     return ip.is_loopback
 
 
+def database_tag(db_path: Path | str) -> str:
+    """Identifies a database file without giving away where it is."""
+    return hashlib.sha256(str(Path(db_path).resolve()).encode()).hexdigest()[:16]
+
+
 def create_app(
-    db_path: Path | str | None = None, *, testing: bool = False, allow_network: bool = False
+    db_path: Path | str | None = None,
+    *,
+    testing: bool = False,
+    allow_network: bool = False,
+    desktop: bool = False,
 ) -> Flask:
     """Make the app.
 
     ``allow_network`` lets other devices connect (``keptwise serve --allow-network``).
-    They always have to log in, and are refused while no password is set.
+    They always have to log in, and are refused while no password is set. ``desktop``
+    words help for people using the desktop app rather than a terminal.
     """
     app = Flask(__name__)
     app.config.update(
         DB_PATH=str(db_path or storage.default_db_path()),
         TESTING=testing,
         ALLOW_NETWORK=allow_network,
+        DESKTOP=desktop,
         MAX_CONTENT_LENGTH=20 * 1024 * 1024,
         # Cookies are shared by every app on 127.0.0.1, whatever the port, so use our
         # own name rather than Flask's "session".

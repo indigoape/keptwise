@@ -37,7 +37,14 @@ keptwise = "keptwise.cli:app"
 bookkeeping = "keptwise.cli:app"
 
 [dependency-groups]
+# For checking and testing the desktop app without drawing it. The app itself gets the
+# real Toga from [tool.briefcase], never the PyPI package.
+desktop = [
+    "toga-core==0.6.0; python_version >= '3.11'",
+    "toga-dummy==0.6.0; python_version >= '3.11'",
+]
 dev = [
+    { include-group = "desktop" },
     "hypothesis>=6.168.5",
     "import-linter>=2.15",
     "pytest>=8.0",
@@ -55,6 +62,46 @@ only-include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproje
 [tool.hatch.build.targets.wheel]
 packages = ["src/keptwise"]
 
+# The download-and-double-click app (docs/decisions/0001-desktop-app.md). Built by
+# .github/workflows/desktop.yml. The name, version, licence, authors and dependencies come
+# from [project].
+[tool.briefcase]
+project_name = "Keptwise"
+bundle = "dev.indigoape"
+url = "https://github.com/indigoape/keptwise"
+
+[tool.briefcase.app.keptwise-desktop]
+formal_name = "Keptwise"
+description = "See where the money went, and how much to invest"
+long_description = """Import your monthly bank statement, see where the money went, and know \
+how much to invest. Everything stays on your computer."""
+sources = ["src/keptwise", "src/keptwise_desktop"]
+icon = "src/keptwise_desktop/resources/keptwise"
+
+[tool.briefcase.app.keptwise-desktop.macOS]
+universal_build = true
+requires = ["toga-cocoa==0.6.0"]
+info."LSApplicationCategoryType" = "public.app-category.finance"
+
+[tool.briefcase.app.keptwise-desktop.windows]
+requires = ["toga-winforms==0.6.0"]
+# Only for you, so it doesn't need an administrator.
+system_installer = false
+use_full_install_path = false
+create_desktop_shortcut = true
+installer_completion_launch_app = true
+
+[tool.briefcase.app.keptwise-desktop.linux]
+requires = ["toga-gtk==0.6.0"]
+
+[tool.briefcase.app.keptwise-desktop.linux.system.debian]
+system_requires = ["libcairo2-dev", "libgirepository-2.0-dev"]
+system_runtime_requires = [
+    "gir1.2-gtk-3.0",
+    "libgirepository-2.0-0",
+    "libcanberra-gtk3-module",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"
@@ -71,13 +118,16 @@ include = ["src"]
 
 # Today's layers, lowest last. A lower layer never imports a higher one.
 [tool.importlinter]
-root_package = "keptwise"
+root_packages = ["keptwise", "keptwise_desktop"]
 
 [[tool.importlinter.contracts]]
 name = "layers"
 type = "layers"
 layers = [
+    "keptwise_desktop.app",
+    "keptwise_desktop.session",
     "keptwise.cli",
+    "keptwise.server",
     "keptwise.web",
     "keptwise.demo | keptwise.insights",
     "keptwise.importer | keptwise.investments | keptwise.reports | keptwise.seed | keptwise.categories | keptwise.auth",
