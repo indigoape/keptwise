@@ -7,6 +7,8 @@ import urllib.request
 from types import SimpleNamespace
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from webview.errors import WebViewException
 
 from keptwise import auth, server
@@ -59,6 +61,7 @@ def toolkit(monkeypatch):
     monkeypatch.setattr(desktop.webview, "create_window", create_window)
     monkeypatch.setattr(desktop.webview, "windows", fake.windows)
     monkeypatch.setattr(desktop.webview, "start", start)
+    monkeypatch.setattr(desktop, "screen_size", lambda: (1366, 768))
     monkeypatch.setattr(desktop, "initialize", lambda: SimpleNamespace(renderer=fake.renderer))
     monkeypatch.setattr(desktop.webbrowser, "open", fake.browser.append)
     return fake
@@ -82,6 +85,27 @@ def test_shows_keptwise_in_its_own_window_and_stops_when_closed(app, toolkit, tm
     app.run()
     assert not server.is_running(toolkit.windows[0].options["url"])
     assert toolkit.browser == []
+
+
+def test_fits_on_a_small_laptop(app, toolkit):
+    toolkit.while_open = app.open_demo
+    app.run()
+    for window in toolkit.windows:
+        assert (window.options["width"], window.options["height"]) == (1180, 768 - desktop.BARS)
+
+
+@given(width=st.integers(640, 8000), height=st.integers(480, 5000))
+def test_the_window_never_opens_bigger_than_the_screen(width, height):
+    wide, high = desktop.fit(width, height)
+    assert 380 <= wide <= min(width, 1180)
+    assert 390 <= high <= min(height - desktop.BARS, 820)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows itself")
+def test_windows_says_how_big_the_screen_is():
+    width, height = desktop.screen_size()
+    assert width >= 640
+    assert height >= 480
 
 
 def test_starting_it_again_shows_the_first_window(app, toolkit):

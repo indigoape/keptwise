@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import html
 import json
 import locale
@@ -27,6 +28,9 @@ RESOURCES = Path(__file__).parent / "resources"
 # Drawn by Internet Explorer's old engine, on Windows without WebView2. Too old for our pages.
 TOO_OLD = {"mshtml"}
 
+SIZE = (1180, 820)
+BARS = 90  # room for the title bar, and a taskbar or dock
+
 # In a browser there's no window to close, so stop after this many seconds unused.
 BROWSER_IDLE = 30 * 60
 
@@ -42,6 +46,7 @@ class DesktopApp:
         self.session.desktop.reset_password = self.reset_password
         self.window: webview.Window | None = None
         self.demo_window: webview.Window | None = None
+        self.size = SIZE
         self._opening = threading.Lock()  # starting it again can arrive while we open
 
     def run(self) -> None:
@@ -52,6 +57,7 @@ class DesktopApp:
             if not can_draw():
                 self._run_in_browser()
                 return
+            self.size = fit(*screen_size())
             with self._opening:
                 self.window = self._open_window()
             webview.settings["ALLOW_DOWNLOADS"] = True
@@ -82,7 +88,7 @@ class DesktopApp:
         except (OSError, sqlite3.Error) as problem:
             self._say(f"The made-up data couldn\u2019t be opened: {problem}")
             return
-        self.demo_window = create_window("Keptwise \u2013 made-up data", url=url)
+        self.demo_window = create_window("Keptwise \u2013 made-up data", self.size, url=url)
 
     def reset_password(self) -> None:
         """Ask in the window itself, so a program that isn't you can't do it unseen."""
@@ -103,9 +109,11 @@ class DesktopApp:
 
     def _open_window(self) -> webview.Window | None:
         try:
-            return create_window("Keptwise", url=self.session.open())
+            return create_window("Keptwise", self.size, url=self.session.open())
         except (OSError, sqlite3.Error) as problem:
-            return create_window("Keptwise", page=problem_page(problem, self.session.db_path))
+            return create_window(
+                "Keptwise", self.size, page=problem_page(problem, self.session.db_path)
+            )
 
     def _already_open(self) -> bool:
         try:
@@ -155,18 +163,34 @@ def bring_forward(window: webview.Window) -> None:
 
 
 def create_window(
-    title: str, *, url: str | None = None, page: str | None = None
+    title: str, size: tuple[int, int], *, url: str | None = None, page: str | None = None
 ) -> webview.Window | None:
     return webview.create_window(
         title,
         url=url,
         html=page,
-        width=1180,
-        height=820,
+        width=size[0],
+        height=size[1],
         min_size=(380, 480),
         text_select=True,
         zoomable=True,
     )
+
+
+def fit(width: int, height: int) -> tuple[int, int]:
+    """The window's size on a screen this big."""
+    return min(SIZE[0], width), min(SIZE[1], height - BARS)
+
+
+def screen_size() -> tuple[int, int]:
+    """The main screen, in the units the window's size is given in."""
+    if sys.platform == "win32":
+        # pywebview may answer in unscaled pixels here. These two always agree.
+        user32 = ctypes.windll.user32
+        scale = user32.GetDpiForSystem() / 96
+        return int(user32.GetSystemMetrics(0) / scale), int(user32.GetSystemMetrics(1) / scale)
+    screen = webview.screens[0]
+    return screen.width, screen.height
 
 
 def icon() -> Path:
