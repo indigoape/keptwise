@@ -77,15 +77,15 @@ icon = "src/keptwise_desktop/resources/keptwise"
 [tool.briefcase.app.keptwise-desktop.macOS]
 universal_build = true
 requires = ["pywebview==6.2.1"]
-# pywebview needs this small pure-Python package, which is only published as source.
-requirement_installer_args = ["--no-binary", "proxy_tools"]
+# Where the workflow puts the package it builds first (packaging/build-first.txt).
+requirement_installer_args = ["--find-links", "packaging/wheels"]
 # Our pages are plain http, but only ever on this computer.
 info."NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
 info."LSApplicationCategoryType" = "public.app-category.finance"
 
 [tool.briefcase.app.keptwise-desktop.windows]
 requires = ["pywebview==6.2.1"]
-requirement_installer_args = ["--no-binary", "proxy_tools"]  # as for the Mac
+requirement_installer_args = ["--find-links", "packaging/wheels"]  # as for the Mac
 # Only for you, so it doesn't need an administrator.
 system_installer = false
 use_full_install_path = false

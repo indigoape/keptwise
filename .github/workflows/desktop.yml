@@ -24,6 +24,7 @@ defaults:
 
 env:
   BRIEFCASE: uvx --python 3.13 briefcase==0.4.8
+  BUILD_FIRST: uvx --python 3.13 pip==26.3.1 wheel --no-deps -r packaging/build-first.txt -w packaging/wheels
 
 jobs:
   macos:
@@ -35,6 +36,7 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Build
         run: |
+          $BUILD_FIRST
           $BRIEFCASE package macOS --adhoc-sign --no-input
           mv dist/*.dmg Keptwise-mac.dmg
       - name: Install and start it
@@ -73,6 +75,7 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Build
         run: |
+          $BUILD_FIRST
           $BRIEFCASE package windows --adhoc-sign --no-input
           mv dist/*.msi Keptwise-windows.msi
       - name: Install and start it
