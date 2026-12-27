@@ -6,6 +6,7 @@ import csv
 import io
 import re
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 from flask import (
     Blueprint,
@@ -480,7 +481,7 @@ def transactions():
         # Open on the latest month; "All months" is an explicit choice (month=all).
         args = request.args.to_dict()
         args["month"] = all_months[-1]
-        return redirect(url_for("main.transactions", **args))
+        return redirect(url_for("main.transactions") + "?" + urlencode(args))
     sql, params = _transaction_query(request.args)
     rows = conn.execute(sql, params).fetchall()
     categories, grouped = _categories(conn)
@@ -880,7 +881,11 @@ def merge_category(category_id: int):
             "SELECT id, name FROM categories WHERE id IN (?, ?)", (category_id, target_id or 0)
         )
     }
-    if category_id not in names or target_id not in names or target_id == category_id:
+    if (
+        target_id is None
+        or not {category_id, target_id} <= names.keys()
+        or target_id == category_id
+    ):
         flash("Choose a different category to merge into.", "error")
         return redirect(url_for("main.rules_page"))
     with conn:

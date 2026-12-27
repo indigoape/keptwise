@@ -29,6 +29,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .dates import strftime
+from .db import inserted_id
 from .money import to_pence
 from .rules import categorise
 
@@ -306,7 +307,7 @@ def import_transactions(
                 ),
             )
             if cur.rowcount:
-                result.added_ids.append(cur.lastrowid)
+                result.added_ids.append(inserted_id(cur))
         result.rows_added = len(result.added_ids)
         result.rows_duplicate = result.rows_total - result.rows_added
         conn.execute(

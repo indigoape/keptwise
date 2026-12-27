@@ -129,7 +129,8 @@ def create_app(
         pct=lambda f: f"{round((f or 0) * 100)}%",
         site_name=_site_name,
     )
-    app.jinja_env.globals.update(CHART_HELPERS)
+    # Jinja's own types only allow the globals it starts with.
+    app.jinja_env.globals.update(CHART_HELPERS)  # ty: ignore[no-matching-overload]
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
 

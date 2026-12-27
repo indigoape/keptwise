@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from .db import inserted_id
 from .rules import categorise
 
 # name -> group
@@ -238,7 +239,7 @@ def seed(conn: sqlite3.Connection, *, apply: bool = True) -> bool:
         ids: dict[str, int] = {}
         for name, bucket in CATEGORIES.items():
             cur = conn.execute("INSERT INTO categories(name, bucket) VALUES (?,?)", (name, bucket))
-            ids[name] = cur.lastrowid
+            ids[name] = inserted_id(cur)
         conn.executemany(
             "INSERT INTO rules(pattern, category_id, match_type, direction, tx_type, priority) "
             "VALUES (?,?,?,?,?,?)",

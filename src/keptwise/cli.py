@@ -318,7 +318,7 @@ def demo(ctx: click.Context, months: int, port: int, no_serve: bool, no_browser:
     from . import demo as demo_data
 
     # Only an explicit --db is honoured here: KEPTWISE_DB points at your real data.
-    explicit = ctx.parent.get_parameter_source("db_path") == ParameterSource.COMMANDLINE
+    explicit = ctx.find_root().get_parameter_source("db_path") == ParameterSource.COMMANDLINE
     if explicit:
         path = Path(ctx.obj["db"])
     else:
