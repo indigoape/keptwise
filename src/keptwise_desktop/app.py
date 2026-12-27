@@ -148,10 +148,10 @@ def _browse(url: str) -> None:
 
 
 def bring_forward(window: webview.Window) -> None:
+    window.show()  # first, as it waits for a window that's still being drawn
     # On Windows, restoring one that isn't minimised would undo "maximise".
     if sys.platform != "win32" or str(window.native.WindowState) == "Minimized":
         window.restore()
-    window.show()
 
 
 def create_window(

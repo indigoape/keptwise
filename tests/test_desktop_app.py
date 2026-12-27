@@ -20,12 +20,15 @@ class FakeWindow:
         self.title, self.options = title, options
         self.said, self.loaded, self.shown = [], [], 0
         self.confirms, self.restored = True, 0
+        self.native = None  # until it's drawn, as in pywebview
+        self.state = "Normal"
 
     def restore(self):
         self.restored += 1
 
     def show(self):
         self.shown += 1
+        self.native = SimpleNamespace(WindowState=self.state)
 
     def run_js(self, script):
         self.said.append(script)
@@ -203,7 +206,7 @@ def test_only_you_can_read_what_the_window_remembers(app, toolkit, tmp_path):
 )
 def test_coming_forward_keeps_a_window_maximised(monkeypatch, platform, state, restored):
     window = FakeWindow("Keptwise")
-    window.native = SimpleNamespace(WindowState=state)
+    window.state = state
     monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform=platform))
     desktop.bring_forward(window)
     assert (window.restored, window.shown) == (restored, 1)
