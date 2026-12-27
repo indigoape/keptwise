@@ -102,6 +102,19 @@ def test_the_window_never_opens_bigger_than_the_screen(width, height):
     assert 390 <= high <= min(height - desktop.BARS, 820)
 
 
+@given(width=st.integers(640, 8000), height=st.integers(480, 5000))
+def test_the_whole_window_is_on_the_screen_on_windows(width, height):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(desktop, "sys", SimpleNamespace(platform="win32"))
+        patch.setattr(desktop, "screen_size", lambda: (width, height))
+        wide, high = desktop.fit(width, height)
+        x, y = desktop.position((wide, high))
+    assert x >= 0
+    assert x + wide <= width
+    assert y >= 0
+    assert y + high <= height - desktop.BARS
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="asks Windows itself")
 def test_windows_says_how_big_the_screen_is():
     width, height = desktop.screen_size()

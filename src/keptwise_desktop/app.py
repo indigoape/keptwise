@@ -175,8 +175,11 @@ def bring_forward(window: webview.Window) -> None:
 def create_window(
     title: str, size: tuple[int, int], *, url: str | None = None, page: str | None = None
 ) -> webview.Window | None:
+    x, y = position(size)
     return webview.create_window(
         title,
+        x=x,
+        y=y,
         url=url,
         html=page,
         width=size[0],
@@ -190,6 +193,14 @@ def create_window(
 def fit(width: int, height: int) -> tuple[int, int]:
     """The window's size on a screen this big."""
     return min(SIZE[0], width), min(SIZE[1], height - BARS)
+
+
+def position(size: tuple[int, int]) -> tuple[int, int] | tuple[None, None]:
+    """The middle of the screen. On Windows, pywebview works that out before our size."""
+    if sys.platform != "win32":
+        return None, None  # it's right already
+    width, height = screen_size()
+    return (width - size[0]) // 2, (height - BARS - size[1]) // 2
 
 
 def screen_size() -> tuple[int, int]:
