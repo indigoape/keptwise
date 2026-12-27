@@ -6,6 +6,9 @@ import html
 import json
 import locale
 import sqlite3
+import sys
+import tempfile
+import threading
 import webbrowser
 from contextlib import suppress
 from importlib import metadata
@@ -14,6 +17,8 @@ from pathlib import Path
 import webview
 from webview.errors import WebViewException
 from webview.guilib import initialize
+
+from keptwise import db as storage
 
 from .session import Session
 
@@ -37,37 +42,40 @@ class DesktopApp:
         self.session.desktop.reset_password = self.reset_password
         self.window: webview.Window | None = None
         self.demo_window: webview.Window | None = None
+        self._opening = threading.Lock()  # starting it again can arrive while we open
 
     def run(self) -> None:
         """Show Keptwise until its windows are closed."""
         try:
-            if self.session.show_existing():
+            if self._already_open():
                 return
             if not can_draw():
                 self._run_in_browser()
                 return
-            self.window = self._open_window()
+            with self._opening:
+                self.window = self._open_window()
             webview.settings["ALLOW_DOWNLOADS"] = True
             webview.start(
                 # Remembers "Keep me logged in", next to your data.
                 private_mode=False,
-                storage_path=str(self.session.db_path.parent / "window"),
+                storage_path=str(self._window_folder()),
                 icon=str(ICON),
             )
         finally:
             self.session.close()
 
     def show(self) -> None:
-        """Bring the window to the front."""
-        if self.window:
-            self.window.restore()
-            self.window.show()
+        """Bring the window to the front, or open it again if it's been closed."""
+        with self._opening:
+            if self.window and self.window in webview.windows:
+                bring_forward(self.window)
+            else:
+                self.window = self._open_window()
 
     def open_demo(self) -> None:
         """The made-up year, in a window of its own."""
-        if self.demo_window in webview.windows:
-            self.demo_window.restore()
-            self.demo_window.show()
+        if self.demo_window and self.demo_window in webview.windows:
+            bring_forward(self.demo_window)
             return
         try:
             url = self.session.open_demo()
@@ -78,11 +86,14 @@ class DesktopApp:
 
     def reset_password(self) -> None:
         """Ask in the window itself, so a program that isn't you can't do it unseen."""
-        if not self.window or not self.window.create_confirmation_dialog(
+        if not self.window or self.window not in webview.windows:
+            return
+        answer = self.window.create_confirmation_dialog(
             "Reset password",
             "Remove the password? Anyone who can use this computer will be able to open "
             "Keptwise until you set a new one in Settings. Your data isn\u2019t changed.",
-        ):
+        )
+        if answer is not True:  # it's -1, not False, if the window has just closed
             return
         try:
             self.session.reset_password()
@@ -96,13 +107,51 @@ class DesktopApp:
         except (OSError, sqlite3.Error) as problem:
             return create_window("Keptwise", page=problem_page(problem, self.session.db_path))
 
+    def _already_open(self) -> bool:
+        try:
+            return self.session.show_existing()
+        except (OSError, sqlite3.Error):
+            return False  # opening it will fail too, and say why
+
+    def _window_folder(self) -> Path:
+        """Where the window keeps its login and saved pages. Only for you, like your data."""
+        folder = self.session.db_path.parent / "window"
+        with suppress(OSError):  # then it only forgets the login
+            folder.mkdir(parents=True, exist_ok=True)
+        storage.make_private(folder)
+        return folder
+
     def _run_in_browser(self) -> None:
-        webbrowser.open(self.session.open(idle_timeout=BROWSER_IDLE))
+        # No window to use, so do the same in the browser. It can't ask you to confirm a
+        # reset, so the login page says how to do that in a terminal instead.
+        desktop = self.session.desktop
+        desktop.show = lambda: _browse(self.session.open())
+        desktop.open_demo = lambda: _browse(self.session.open_demo())
+        desktop.reset_password = None
+        try:
+            url = self.session.open(idle_timeout=BROWSER_IDLE)
+        except (OSError, sqlite3.Error) as problem:
+            page = Path(tempfile.mkdtemp(prefix="keptwise-")) / "problem.html"
+            page.write_text(problem_page(problem, self.session.db_path), encoding="utf-8")
+            _browse(page.as_uri())
+            return
+        _browse(url)
         self.session.wait()
 
     def _say(self, message: str) -> None:
         if self.window:
             self.window.run_js(f"alert({json.dumps(message)})")
+
+
+def _browse(url: str) -> None:
+    webbrowser.open(url)
+
+
+def bring_forward(window: webview.Window) -> None:
+    # On Windows, restoring one that isn't minimised would undo "maximise".
+    if sys.platform != "win32" or str(window.native.WindowState) == "Minimized":
+        window.restore()
+    window.show()
 
 
 def create_window(

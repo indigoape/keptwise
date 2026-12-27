@@ -114,7 +114,7 @@ def _ics_text(text: str) -> str:
 
 @bp.get("/reminder.ics")
 def reminder_ics():
-    """A repeating event on the 1st of each month at 6pm, for Apple Calendar."""
+    """A repeating event on the 1st of each month at 6pm, for your calendar."""
     today = date.today()
     first = date(today.year + (today.month == 12), today.month % 12 + 1, 1)
     body = REMINDER_ICS.format(
@@ -541,6 +541,7 @@ def transactions():
         categories=categories,
         grouped=grouped,
         args=request.args,
+        csv_url=url_for("main.transactions_csv") + "?" + urlencode(request.args.to_dict()),
     )
 
 

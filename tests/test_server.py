@@ -125,3 +125,20 @@ def test_stops_by_itself_when_unused(tmp_path):
     local.start()
     local.wait()
     assert not local.running
+
+
+def test_serve_opens_no_browser_when_the_port_is_taken(tmp_path, monkeypatch):
+    """It would show the other program's page."""
+    from click.testing import CliRunner
+
+    from keptwise import cli
+
+    timers = []
+    monkeypatch.setattr(cli.threading, "Timer", lambda *args: timers.append(args))
+    with socket.create_server(("127.0.0.1", 0)) as other_program:
+        port = str(other_program.getsockname()[1])
+        result = CliRunner().invoke(
+            cli.app, ["--db", str(tmp_path / "k.db"), "serve", "--port", port]
+        )
+    assert "already in use" in result.output
+    assert timers == []

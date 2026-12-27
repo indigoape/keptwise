@@ -91,6 +91,9 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Get-Item "$env:APPDATA\Keptwise\keptwise.db"
           Start-Sleep 5
+          # A second start brings the window forward, then ends.
+          $second = Start-Process $exe.FullName -PassThru
+          if (-not $second.WaitForExit(30000)) { "A second copy stayed open."; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height

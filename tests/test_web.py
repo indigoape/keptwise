@@ -129,6 +129,9 @@ def test_transactions_redirect_keeps_odd_query_arguments_as_plain_text(client, m
     assert res.status_code == 302
     assert res.headers["Location"].startswith("/transactions?")
     assert "q=a%26b" in res.headers["Location"]
+    page = client.get(res.headers["Location"])
+    assert page.status_code == 200
+    assert "/transactions.csv?endpoint=x" in page.text
 
 
 def test_unknown_month_404(client, may_csv):

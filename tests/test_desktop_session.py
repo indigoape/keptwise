@@ -150,3 +150,19 @@ def test_moves_on_when_another_program_has_the_port(tmp_path):
             assert "Set up Keptwise" in fetch(session.open())
         finally:
             session.close()
+
+
+def test_is_found_again_when_the_usual_port_was_taken(tmp_path):
+    with socket.create_server(("127.0.0.1", 0)) as other_program:
+        port = other_program.getsockname()[1]
+        first = Session(tmp_path / "keptwise.db", port=port)
+        shown = []
+        first.desktop.show = lambda: shown.append(True)
+        try:
+            url = first.open()
+            second = Session(tmp_path / "keptwise.db", port=port)
+            assert second.show_existing()
+            assert second.open() == url
+            assert shown == [True]
+        finally:
+            first.close()

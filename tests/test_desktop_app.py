@@ -1,6 +1,7 @@
 """The desktop app, with a stand-in for the window toolkit (nothing is drawn)."""
 
 import sqlite3
+import sys
 import threading
 import urllib.request
 from types import SimpleNamespace
@@ -18,10 +19,10 @@ class FakeWindow:
     def __init__(self, title, **options):
         self.title, self.options = title, options
         self.said, self.loaded, self.shown = [], [], 0
-        self.confirms = True
+        self.confirms, self.restored = True, 0
 
     def restore(self):
-        pass
+        self.restored += 1
 
     def show(self):
         self.shown += 1
@@ -39,7 +40,9 @@ class FakeWindow:
 @pytest.fixture
 def toolkit(monkeypatch):
     """Records windows. ``while_open`` runs where the real one would wait for you."""
-    fake = SimpleNamespace(windows=[], browser=[], while_open=lambda: None, renderer="fake")
+    fake = SimpleNamespace(
+        windows=[], browser=[], modes=[], while_open=lambda: None, renderer="fake"
+    )
 
     def create_window(title, **options):
         window = FakeWindow(title, **options)
@@ -133,6 +136,79 @@ def test_reset_password(app, toolkit, sure):
     conn.close()
 
 
+def post(url):
+    urllib.request.urlopen(urllib.request.Request(url, method="POST"), timeout=5).close()
+
+
+def close(toolkit, window):
+    """What pywebview does when you close one of several windows."""
+    toolkit.windows.remove(window)
+
+
+@pytest.mark.parametrize("still_listed", [True, False])
+def test_the_password_stays_if_the_window_cannot_ask(app, toolkit, still_listed):
+    """pywebview answers -1 on Linux when the window has just gone."""
+    conn = storage.connect(app.session.db_path)
+    auth.set_password(conn, "correct horse")
+
+    def reset():
+        toolkit.windows[0].confirms = -1
+        if not still_listed:
+            close(toolkit, toolkit.windows[0])
+        app.reset_password()
+
+    toolkit.while_open = reset
+    app.run()
+    assert auth.has_password(conn)
+    conn.close()
+
+
+def test_starting_again_reopens_a_closed_window(app, toolkit):
+    """The made-up data's window can still be open, so the app is still running."""
+
+    def close_then_start_again():
+        app.open_demo()
+        close(toolkit, toolkit.windows[0])
+        desktop.DesktopApp(Session(app.session.db_path, port=app.session._port)).run()
+
+    toolkit.while_open = close_then_start_again
+    app.run()
+    assert [w.title for w in toolkit.windows] == ["Keptwise – made-up data", "Keptwise"]
+
+
+def test_a_damaged_database_is_explained_in_the_window(app, toolkit):
+    app.session.db_path.write_bytes(b"not a database" * 100)
+    app.run()
+    assert "couldn’t open" in toolkit.windows[0].options["html"]
+
+
+def test_a_damaged_database_is_explained_in_the_browser(app, toolkit):
+    toolkit.renderer = "mshtml"
+    app.session.db_path.write_bytes(b"not a database" * 100)
+    app.run()
+    with urllib.request.urlopen(toolkit.browser[0]) as page:
+        assert "couldn’t open" in page.read().decode()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="already private on Windows")
+def test_only_you_can_read_what_the_window_remembers(app, toolkit, tmp_path):
+    toolkit.while_open = lambda: toolkit.modes.append((tmp_path / "window").stat().st_mode & 0o777)
+    app.run()
+    assert toolkit.modes == [0o700]
+
+
+@pytest.mark.parametrize(
+    ("platform", "state", "restored"),
+    [("win32", "Maximized", 0), ("win32", "Minimized", 1), ("linux", None, 1)],
+)
+def test_coming_forward_keeps_a_window_maximised(monkeypatch, platform, state, restored):
+    window = FakeWindow("Keptwise")
+    window.native = SimpleNamespace(WindowState=state)
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform=platform))
+    desktop.bring_forward(window)
+    assert (window.restored, window.shown) == (restored, 1)
+
+
 def test_the_login_page_only_asks_the_window_to_reset(app, toolkit):
     """Anyone on this computer can reach the address, so it can't reset by itself."""
     conn = storage.connect(app.session.db_path)
@@ -203,6 +279,30 @@ def test_falls_back_to_the_browser(app, toolkit, monkeypatch, cause):
     monkeypatch.setattr(desktop.webbrowser, "open", browse)
     app.run()
     assert len(toolkit.browser) == 1
+    assert toolkit.windows == []
+
+
+def test_the_browser_version_does_what_its_pages_offer(app, toolkit, monkeypatch):
+    toolkit.renderer = "mshtml"
+    auth_db = storage.connect(app.session.db_path)
+    auth.set_password(auth_db, "correct horse")
+    auth_db.close()
+
+    def browse(url):
+        toolkit.browser.append(url)
+        if len(toolkit.browser) > 1:
+            return
+        with urllib.request.urlopen(url, timeout=5) as page:
+            assert "keptwise password --remove" in page.read().decode()
+        desktop.DesktopApp(Session(app.session.db_path, port=app.session._port)).run()
+        app.session.desktop.open_demo()  # what the pages' button calls
+        post(url + "shutdown")
+
+    monkeypatch.setattr(desktop.webbrowser, "open", browse)
+    app.run()
+    main, again, demo = toolkit.browser
+    assert again == main
+    assert demo != main
     assert toolkit.windows == []
 
 

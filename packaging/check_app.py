@@ -12,12 +12,22 @@ APP = "http://127.0.0.1:8765/"
 PATIENCE = 90  # seconds; the first start on a build machine is slow
 
 
+problem = "nothing tried yet"  # why the last fetch failed
+
+
 def fetch(path: str) -> str | None:
+    global problem
     try:
         with urllib.request.urlopen(APP + path, timeout=5) as response:
             return response.read().decode()
-    except OSError:
+    except OSError as error:
+        problem = f"{path}: {error!r}"
         return None
+
+
+def pages_load() -> bool:
+    """A page needs the templates and the database; the style sheet, the static files."""
+    return "Set up Keptwise" in (fetch("setup") or "") and bool(fetch("static/app.css"))
 
 
 def wait_until(up: bool) -> None:
@@ -30,9 +40,13 @@ def wait_until(up: bool) -> None:
 
 if sys.argv[1:] == ["started"]:
     wait_until(up=True)
-    # A page needs the templates and the database; the style sheet needs the static files.
-    if "Set up Keptwise" not in (fetch("setup") or "") or not fetch("static/app.css"):
-        sys.exit("Keptwise started, but its pages don't load.")
+    # Drawing the window for the first time can keep it too busy to answer for a while.
+    deadline = time.monotonic() + PATIENCE
+    while not pages_load():
+        print(problem, flush=True)
+        if time.monotonic() > deadline:
+            sys.exit("Keptwise started, but its pages don't load.")
+        time.sleep(1)
     print("Keptwise started and its pages load.")
 elif sys.argv[1:] == ["stopped"]:
     wait_until(up=False)

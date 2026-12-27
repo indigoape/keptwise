@@ -116,9 +116,13 @@ def serve(
         lan = _lan_address() if host in ("0.0.0.0", "::", "") else host
         if lan:
             click.echo(f"From another device, open http://{url_host(lan)}:{port}/")
-    if not no_browser:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+
+    def open_browser_soon() -> None:
+        if not no_browser:
+            threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+
     if debug:
+        open_browser_soon()
         click.secho(f"Keptwise is running at {url}  (Ctrl+C to stop)", fg="green")
         flask_app.run(host=host, port=port, debug=True, use_reloader=True)
         return
@@ -127,6 +131,7 @@ def serve(
         server = LocalServer(flask_app, host=host, port=port, idle_timeout=idle_timeout * 60)
     except OSError as exc:
         raise click.ClickException(f"{exc} Try another with --port.") from exc
+    open_browser_soon()
     stops = f", stops after {idle_timeout} min unused" if idle_timeout else ""
     click.secho(f"Keptwise is running at {url}  (Ctrl+C to stop{stops})", fg="green")
     with contextlib.suppress(KeyboardInterrupt):

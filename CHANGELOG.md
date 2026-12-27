@@ -10,6 +10,7 @@
   need to log in again once after updating.
 - `keptwise serve` says so plainly when its port is already in use.
 - Fixed an error page when the transactions address had an unexpected extra part.
+- `keptwise serve` no longer opens your browser when its port is taken by another program.
 
 ## 1.3.0 (2026-10-21)
 

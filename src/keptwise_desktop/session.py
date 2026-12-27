@@ -19,6 +19,8 @@ from keptwise.server import (
 )
 from keptwise.web import Desktop, create_app
 
+LAST_URL = "desktop_url"  # the setting that says where the app was last running
+
 
 class Session:
     """The Keptwise (and demo) this app started. ``open`` methods return an address."""
@@ -40,18 +42,18 @@ class Session:
 
     def show_existing(self) -> bool:
         """If the app is already open with this data, bring its window to the front."""
-        url = _address(self._port)
-        return is_serving(url, self.db_path) and ask_to_show(url)
+        url = self._already_serving()
+        return url is not None and ask_to_show(url)
 
     def open(self, *, idle_timeout: float = 0) -> str:
         """Your own data."""
         with self._opening:
             if self._main and self._main.running:
                 return self._main.url
-            url = _address(self._port)
-            if is_serving(url, self.db_path):  # by `keptwise serve`
+            if url := self._already_serving():  # by `keptwise serve`
                 return url
             self._main = self._start(self.db_path, self._port, self.desktop, idle_timeout)
+            self._remember(self._main.url)
             return self._main.url
 
     def open_demo(self) -> str:
@@ -91,6 +93,32 @@ class Session:
             server.stop()
         for server in started:
             server.wait()
+
+    def _already_serving(self) -> str | None:
+        """Where Keptwise is running with this data: the usual port, or the last one used."""
+        usual = _address(self._port)
+        for url in dict.fromkeys((usual, self._last_used())):
+            if url and is_serving(url, self.db_path):
+                return url
+        return None
+
+    def _last_used(self) -> str | None:
+        if not self.db_path.exists():
+            return None
+        conn = storage.connect(self.db_path)
+        try:
+            return storage.get_setting(conn, LAST_URL)
+        finally:
+            conn.close()
+
+    def _remember(self, url: str) -> None:
+        """So starting it again finds it, even when the usual port was taken."""
+        conn = storage.connect(self.db_path)
+        try:
+            with conn:
+                storage.set_setting(conn, LAST_URL, url)
+        finally:
+            conn.close()
 
     @staticmethod
     def _start(db_path: Path, port: int, desktop: Desktop, idle_timeout: float = 0) -> LocalServer:
