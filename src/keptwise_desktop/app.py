@@ -7,16 +7,16 @@ import json
 import locale
 import sqlite3
 import webbrowser
+from contextlib import suppress
+from importlib import metadata
 from pathlib import Path
 
 import webview
 from webview.errors import WebViewException
 from webview.guilib import initialize
-from webview.menu import Menu, MenuAction
 
 from .session import Session
 
-RELEASES = "https://github.com/indigoape/keptwise/releases/latest"
 ICON = Path(__file__).parent / "resources" / "keptwise-256.png"
 
 # Drawn by Internet Explorer's old engine, on Windows without WebView2. Too old for our pages.
@@ -31,8 +31,10 @@ class DesktopApp:
 
     def __init__(self, session: Session | None = None) -> None:
         self.session = session or Session()
+        self.session.desktop.version = app_version()
         self.session.desktop.show = self.show
         self.session.desktop.open_demo = self.open_demo
+        self.session.desktop.reset_password = self.reset_password
         self.window: webview.Window | None = None
         self.demo_window: webview.Window | None = None
 
@@ -47,7 +49,6 @@ class DesktopApp:
             self.window = self._open_window()
             webview.settings["ALLOW_DOWNLOADS"] = True
             webview.start(
-                menu=[self._menu()],
                 # Remembers "Keep me logged in", next to your data.
                 private_mode=False,
                 storage_path=str(self.session.db_path.parent / "window"),
@@ -76,18 +77,14 @@ class DesktopApp:
         self.demo_window = create_window("Keptwise \u2013 made-up data", url=url)
 
     def reset_password(self) -> None:
-        if not self.window:
+        """Ask in the window itself, so a program that isn't you can't do it unseen."""
+        if not self.window or not self.window.create_confirmation_dialog(
+            "Reset password",
+            "Remove the password? Anyone who can use this computer will be able to open "
+            "Keptwise until you set a new one in Settings. Your data isn\u2019t changed.",
+        ):
             return
         try:
-            if not self.session.has_password():
-                self._say("There\u2019s no password to remove.")
-                return
-            if not self.window.create_confirmation_dialog(
-                "Reset password",
-                "Remove the password? Anyone who can use this computer will be able to open "
-                "Keptwise until you set a new one in Settings. Your data isn\u2019t changed.",
-            ):
-                return
             self.session.reset_password()
             self.window.load_url(self.session.open())
         except (OSError, sqlite3.Error) as problem:
@@ -102,17 +99,6 @@ class DesktopApp:
     def _run_in_browser(self) -> None:
         webbrowser.open(self.session.open(idle_timeout=BROWSER_IDLE))
         self.session.wait()
-
-    def _menu(self) -> Menu:
-        return Menu(
-            "Help",
-            [
-                MenuAction("Try it with made-up data", self.open_demo),
-                MenuAction("Reset password\u2026", self.reset_password),
-                # Keptwise never goes online by itself, so this opens the download page.
-                MenuAction("Check for updates", lambda: webbrowser.open(RELEASES)),
-            ],
-        )
 
     def _say(self, message: str) -> None:
         if self.window:
@@ -132,6 +118,14 @@ def create_window(
         text_select=True,
         zoomable=True,
     )
+
+
+def app_version() -> str:
+    """The version Briefcase packaged, or the installed package's when run from a clone."""
+    for name in ("keptwise-desktop", "keptwise"):
+        with suppress(metadata.PackageNotFoundError):
+            return metadata.version(name)
+    return ""
 
 
 def can_draw() -> bool:

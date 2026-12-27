@@ -47,7 +47,7 @@ you downloaded it from the links above.
 
 ### Updating
 
-Choose **Help**, then **Check for updates**. Download the new file and
+Open **Settings** and choose **Check for updates**. Download the new file and
 install it over the old one. Your data stays where it is.
 
 ### With a terminal, on any system

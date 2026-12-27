@@ -131,6 +131,7 @@ jobs:
           /usr/bin/keptwise-desktop 2>&1 | tee app.log &
           python3 packaging/check_app.py started
           ls ~/.local/share/keptwise/keptwise.db
+          timeout 30 bash -c 'until wmctrl -l | grep -q Keptwise; do sleep 1; done'
           wmctrl -c Keptwise
           python3 packaging/check_app.py stopped
           if grep -i 'icon' app.log; then exit 1; fi

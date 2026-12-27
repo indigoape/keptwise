@@ -28,16 +28,26 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 # Sent by /healthz, so the desktop app can tell its own Keptwise from another account's.
 PROOF_HEADER = "Keptwise-Proof"
 
-# Pages that work without logging in. /shutdown and /desktop/show only answer this computer.
-OPEN_ENDPOINTS = {"main.login", "main.healthz", "main.shutdown", "main.desktop_show", "static"}
+# Pages that work without logging in. /shutdown and /desktop/show only answer
+# this computer, and /desktop/reset-password asks in the window before doing anything.
+OPEN_ENDPOINTS = {
+    "main.login",
+    "main.healthz",
+    "main.shutdown",
+    "main.desktop_show",
+    "main.desktop_reset_password",
+    "static",
+}
 
 
 @dataclass
 class Desktop:
-    """What the pages can ask the desktop app's window to do."""
+    """The desktop app's version, and what the pages can ask its window to do."""
 
+    version: str = ""
     show: Callable[[], None] | None = None
     open_demo: Callable[[], None] | None = None
+    reset_password: Callable[[], None] | None = None
 
 
 def is_loopback(address: str | None) -> bool:

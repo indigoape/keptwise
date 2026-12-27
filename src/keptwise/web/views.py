@@ -6,6 +6,7 @@ import csv
 import io
 import re
 import tempfile
+import threading
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
@@ -166,6 +167,16 @@ def desktop_show():
 def desktop_demo():
     open_demo = _desktop().open_demo or abort(404)
     open_demo()
+    return "", 204
+
+
+@bp.post("/desktop/reset-password")
+def desktop_reset_password():
+    """Has the window ask you, without keeping the page waiting for the answer."""
+    reset = _desktop().reset_password
+    if not is_loopback(request.remote_addr) or reset is None:
+        abort(404)
+    threading.Thread(target=reset, daemon=True).start()
     return "", 204
 
 

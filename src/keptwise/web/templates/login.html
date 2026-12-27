@@ -15,8 +15,10 @@
     <label class="check"><input type="checkbox" name="remember" value="1"> Keep me logged in on this browser for 30 days</label>
     <button class="button primary" type="submit">Log in</button>
   </form>
-  {% if config.DESKTOP %}
-    <p class="hint">Forgotten it? Choose <strong>Help</strong>, then <strong>Reset password</strong>, in the menu.</p>
+  {% if config.DESKTOP and config.DESKTOP.reset_password %}
+    <form method="post" action="{{ url_for('main.desktop_reset_password') }}">
+      <p class="hint">Forgotten it? <button class="button small" type="submit">Reset password</button></p>
+    </form>
   {% else %}
     <p class="hint">Forgotten it? Run <code>keptwise password --remove</code> in a terminal on this computer.</p>
   {% endif %}

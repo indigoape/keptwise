@@ -1,5 +1,7 @@
 """The desktop app, with a stand-in for the window toolkit (nothing is drawn)."""
 
+import sqlite3
+import threading
 import urllib.request
 from types import SimpleNamespace
 
@@ -131,10 +133,46 @@ def test_reset_password(app, toolkit, sure):
     conn.close()
 
 
-def test_resetting_with_no_password_says_so(app, toolkit):
+def test_the_login_page_only_asks_the_window_to_reset(app, toolkit):
+    """Anyone on this computer can reach the address, so it can't reset by itself."""
+    conn = storage.connect(app.session.db_path)
+    auth.set_password(conn, "correct horse")
+    asked = threading.Event()
+
+    def press():
+        url = toolkit.windows[0].options["url"]
+        with urllib.request.urlopen(url, timeout=5) as page:
+            assert "Reset password" in page.read().decode()
+        toolkit.windows[0].create_confirmation_dialog = lambda *_: asked.set()  # says no
+        request = urllib.request.Request(url + "desktop/reset-password", method="POST")
+        urllib.request.urlopen(request, timeout=5).close()
+        assert asked.wait(5)
+
+    toolkit.while_open = press
+    app.run()
+    assert auth.has_password(conn)
+    conn.close()
+
+
+def test_a_failed_reset_is_shown(app, toolkit, monkeypatch):
+    def fail():
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(app.session, "reset_password", fail)
     toolkit.while_open = app.reset_password
     app.run()
-    assert "no password" in toolkit.windows[0].said[0]
+    assert "database is locked" in toolkit.windows[0].said[0]
+
+
+def test_settings_shows_the_version_and_where_to_update(app, toolkit):
+    def look():
+        with urllib.request.urlopen(toolkit.windows[0].options["url"] + "settings") as page:
+            text = page.read().decode()
+        assert f"Version {desktop.app_version()}." in text
+        assert "Check for updates" in text
+
+    toolkit.while_open = look
+    app.run()
 
 
 def test_a_problem_is_shown_in_the_window(app, toolkit, monkeypatch):

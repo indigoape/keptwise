@@ -471,7 +471,7 @@ label.check { display: flex; align-items: center; gap: 6px; font-weight: 500; co
 .preview { font-size: 13px; color: var(--ink-2); min-height: 1em; }
 .preview ul { margin: 6px 0 0; padding-left: 16px; }
 .preview .warn { color: var(--over); }
-.form-actions { display: flex; gap: 8px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stack-form { display: grid; gap: 12px; justify-items: start; }
 .stack-form label { width: 100%; }
 

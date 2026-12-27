@@ -72,13 +72,6 @@ class Session:
             self._demo = self._start(path, self._demo_port, Desktop())
             return self._demo.url
 
-    def has_password(self) -> bool:
-        conn = storage.connect(self.db_path)
-        try:
-            return auth.has_password(conn)
-        finally:
-            conn.close()
-
     def reset_password(self) -> None:
         conn = storage.connect(self.db_path)
         try:

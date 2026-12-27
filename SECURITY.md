@@ -15,7 +15,7 @@ Keptwise is a single-user app for your own computer.
 - Your data stays in a SQLite file on your computer. On macOS and Linux, the database and
   its backups can only be read by your user account. The file isn't encrypted: anyone
   who can read it can see your data without the password. This is also why
-  `keptwise password`, or **Help > Reset password** in the desktop app, can reset a
+  `keptwise password`, or **Reset password** on the desktop app's login page, can reset a
   forgotten password without asking for the old one.
 - The app makes no network requests of its own. That includes updates: you check for those
   yourself.

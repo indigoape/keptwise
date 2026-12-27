@@ -86,17 +86,15 @@ def test_demo_is_kept_apart_from_your_data(session, tmp_path):
 def test_reset_password(session, tmp_path):
     conn = storage.connect(tmp_path / "keptwise.db")
     auth.set_password(conn, "correct horse")
-    assert "Reset password" in fetch(session.open())  # the login page says how
-    assert session.has_password()
     session.reset_password()
-    assert not session.has_password()
+    assert not auth.has_password(conn)
     conn.close()
 
 
 def test_the_pages_cannot_control_a_window_there_isnt(session, tmp_path):
     """In a browser, or for the demo's own pages."""
     client = create_app(tmp_path / "browser.db").test_client()
-    for path in ("show", "demo", "reminder"):
+    for path in ("show", "demo", "reminder", "reset-password"):
         assert client.post(f"/desktop/{path}").status_code == 404
     assert "made-up data" not in client.get("/setup").get_data(as_text=True)
 

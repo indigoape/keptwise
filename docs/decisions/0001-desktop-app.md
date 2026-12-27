@@ -34,6 +34,8 @@ do that, and showing it to finance bloggers waits on this.
 - The app and `keptwise serve` use the same data folder, so people can switch.
 - Windows 10 without Microsoft's WebView2, or Linux without WebKit, can't draw the pages.
   Keptwise then opens in the browser and stops after 30 minutes unused.
+- Resetting a password, updates and the made-up data are in the pages, not a menu: menus
+  don't show on every Linux desktop.
 - Starting the app again brings its window to the front.
 - The app only joins a Keptwise that's already running if it has the same database, so two
   accounts on one computer never see each other's data.
@@ -41,8 +43,8 @@ do that, and showing it to finance bloggers waits on this.
   an account in Jamie's name (a cost on the Mac).
 - The Linux file uses the system's Python, so it fits only Ubuntu 24.04 and Linux Mint 22.
   Others use uv.
-- The app never goes online by itself, so it can't say when there's an update. **Help >
-  Check for updates** opens the download page.
+- The app never goes online by itself, so it can't say when there's an update. **Check
+  for updates** in Settings opens the download page.
 
 ## Exceptions to the Python standards
 
