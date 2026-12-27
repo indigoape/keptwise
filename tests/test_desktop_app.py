@@ -212,6 +212,14 @@ def test_coming_forward_keeps_a_window_maximised(monkeypatch, platform, state, r
     assert (window.restored, window.shown) == (restored, 1)
 
 
+@pytest.mark.parametrize(
+    ("platform", "starts"), [("win32", b"\0\0\1\0"), ("darwin", b"\x89PNG"), ("linux", b"\x89PNG")]
+)
+def test_the_icon_is_a_kind_the_computer_can_read(monkeypatch, platform, starts):
+    monkeypatch.setattr(desktop, "sys", SimpleNamespace(platform=platform))
+    assert desktop.icon().read_bytes().startswith(starts)
+
+
 def test_the_login_page_only_asks_the_window_to_reset(app, toolkit):
     """Anyone on this computer can reach the address, so it can't reset by itself."""
     conn = storage.connect(app.session.db_path)

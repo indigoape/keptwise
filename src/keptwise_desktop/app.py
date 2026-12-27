@@ -22,7 +22,7 @@ from keptwise import db as storage
 
 from .session import Session
 
-ICON = Path(__file__).parent / "resources" / "keptwise-256.png"
+RESOURCES = Path(__file__).parent / "resources"
 
 # Drawn by Internet Explorer's old engine, on Windows without WebView2. Too old for our pages.
 TOO_OLD = {"mshtml"}
@@ -59,7 +59,7 @@ class DesktopApp:
                 # Remembers "Keep me logged in", next to your data.
                 private_mode=False,
                 storage_path=str(self._window_folder()),
-                icon=str(ICON),
+                icon=str(icon()),
             )
         finally:
             self.session.close()
@@ -167,6 +167,11 @@ def create_window(
         text_select=True,
         zoomable=True,
     )
+
+
+def icon() -> Path:
+    """Windows closes the app if it's given anything but an .ico."""
+    return RESOURCES / ("keptwise.ico" if sys.platform == "win32" else "keptwise-256.png")
 
 
 def app_version() -> str:

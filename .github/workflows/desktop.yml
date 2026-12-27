@@ -102,6 +102,12 @@ jobs:
           $app.CloseMainWindow()
           python packaging/check_app.py stopped
           if ($LASTEXITCODE) { exit 1 }
+      - name: Show the app's log
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+            Where-Object FullName -Like "*Keptwise*" | ForEach-Object { $_.FullName; Get-Content $_.FullName }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
