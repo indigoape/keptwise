@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import ipaddress
 import secrets
 import sqlite3
@@ -23,7 +24,7 @@ from .charts import CHART_HELPERS
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 # Sent by /healthz, so the desktop app can tell its own Keptwise from another account's.
-DATABASE_HEADER = "Keptwise-Database"
+PROOF_HEADER = "Keptwise-Proof"
 
 # Pages that work without logging in. /shutdown only answers this computer.
 OPEN_ENDPOINTS = {"main.login", "main.healthz", "main.shutdown", "static"}
@@ -44,9 +45,10 @@ def is_loopback(address: str | None) -> bool:
     return ip.is_loopback
 
 
-def database_tag(db_path: Path | str) -> str:
-    """Identifies a database file without giving away where it is."""
-    return hashlib.sha256(str(Path(db_path).resolve()).encode()).hexdigest()[:16]
+def proof(secret_key: str, challenge: str) -> str:
+    """Shows that whoever answers ``challenge`` can read the database the secret is in."""
+    message = f"keptwise-healthz:{challenge}".encode()
+    return hmac.new(secret_key.encode(), message, hashlib.sha256).hexdigest()
 
 
 def create_app(
@@ -69,9 +71,6 @@ def create_app(
         ALLOW_NETWORK=allow_network,
         DESKTOP=desktop,
         MAX_CONTENT_LENGTH=20 * 1024 * 1024,
-        # Cookies are shared by every app on 127.0.0.1, whatever the port, so use our
-        # own name rather than Flask's "session".
-        SESSION_COOKIE_NAME="keptwise_session",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
@@ -90,6 +89,11 @@ def create_app(
         with conn:
             storage.set_setting(conn, "secret_key", secret)
     app.secret_key = secret
+    # Cookies are shared by every app on 127.0.0.1, whatever the port. A name for each
+    # database stops the demo logging you out of your own.
+    app.config["SESSION_COOKIE_NAME"] = (
+        "keptwise_session_" + hashlib.sha256(secret.encode()).hexdigest()[:8]
+    )
     conn.close()
 
     @app.before_request

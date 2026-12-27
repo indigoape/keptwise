@@ -123,7 +123,10 @@ def serve(
         flask_app.run(host=host, port=port, debug=True, use_reloader=True)
         return
 
-    server = LocalServer(flask_app, host=host, port=port, idle_timeout=idle_timeout * 60)
+    try:
+        server = LocalServer(flask_app, host=host, port=port, idle_timeout=idle_timeout * 60)
+    except OSError as exc:
+        raise click.ClickException(f"{exc} Try another with --port.") from exc
     stops = f", stops after {idle_timeout} min unused" if idle_timeout else ""
     click.secho(f"Keptwise is running at {url}  (Ctrl+C to stop{stops})", fg="green")
     with contextlib.suppress(KeyboardInterrupt):

@@ -1,6 +1,8 @@
 import math
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from keptwise.money import fmt, fmt_short, share, to_pence
 
@@ -20,6 +22,11 @@ from keptwise.money import fmt, fmt_short, share, to_pence
 )
 def test_to_pence(raw, expected):
     assert to_pence(raw) == expected
+
+
+@given(st.integers(min_value=0, max_value=10**12))
+def test_amounts_survive_being_shown_and_read_back(pence):
+    assert to_pence(fmt(pence)) == pence
 
 
 def test_to_pence_rejects_text():

@@ -28,9 +28,15 @@ TRANSPORT = ["STAGECOACH BUS", "TRAINLINE.COM", "GWR TICKETS", "UBER *TRIP"]
 OUTINGS = ["ODEON CINEMAS", "TICKETMASTER UK", "NATIONAL TRUST", "BOWLING WORLD"]
 
 
+def demo_path(beside: Path) -> Path:
+    """Where the demo's database goes. Never ``beside`` itself, whatever that's called."""
+    clash = beside.name.lower() == "demo.db"
+    return beside.with_name("keptwise-demo.db" if clash else "demo.db")
+
+
 def fresh_path(beside: Path) -> Path:
     """The demo's own database, next to yours, with any earlier demo cleared."""
-    path = beside.with_name("demo.db")
+    path = demo_path(beside)
     for old in (path, path.with_name(path.name + "-journal")):
         old.unlink(missing_ok=True)
     return path

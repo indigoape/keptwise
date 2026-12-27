@@ -36,7 +36,7 @@ def locked(client, db_file):
     conn = storage.connect(db_file)
     auth.set_password(conn, PASSWORD)
     conn.close()
-    client.delete_cookie("keptwise_session")
+    client.delete_cookie(client.application.config["SESSION_COOKIE_NAME"])
     return client
 
 
@@ -119,7 +119,7 @@ def test_remember_me(locked):
 
 def test_cookie_settings(locked):
     cookie = log_in(locked).headers["Set-Cookie"]
-    assert cookie.startswith("keptwise_session=")
+    assert cookie.startswith("keptwise_session_")
     assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
 
 
@@ -347,3 +347,13 @@ def test_database_is_private(db_file):
     folder = db_file.parent / "backups"
     assert os.stat(folder).st_mode & 0o777 == 0o700
     assert all(os.stat(p).st_mode & 0o777 == 0o600 for p in folder.iterdir())
+
+
+def test_the_demo_does_not_share_your_cookie(tmp_path):
+    """Browsers share cookies between everything on 127.0.0.1, whatever the port."""
+
+    def cookie_name(db):
+        return create_app(tmp_path / db).config["SESSION_COOKIE_NAME"]
+
+    assert cookie_name("keptwise.db") == cookie_name("keptwise.db")
+    assert cookie_name("keptwise.db") != cookie_name("demo.db")

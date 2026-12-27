@@ -1,7 +1,10 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
+from hypothesis import given
+from hypothesis import strategies as st
 
 from keptwise import demo
 from keptwise.cli import app
@@ -47,6 +50,13 @@ def test_demo_command_never_touches_a_real_database(tmp_path, may_csv):
     result = runner.invoke(app, ["--db", str(real), "demo", "--no-serve"])
     assert result.exit_code != 0
     assert "already has transactions" in result.output
+
+
+@given(st.text(alphabet="demoDEMO.db-ktwis", min_size=1).filter(lambda n: n.strip(".")))
+def test_demo_never_uses_your_own_database(name):
+    yours = Path("/data") / name
+    assert demo.demo_path(yours).name.lower() != yours.name.lower()
+    assert demo.demo_path(yours).parent == yours.parent
 
 
 def test_months_back():

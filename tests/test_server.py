@@ -1,12 +1,15 @@
 """The local web server that both `keptwise serve` and the desktop app use."""
 
+import hashlib
 import socket
+import threading
 import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
 from keptwise import server
-from keptwise.web import create_app
+from keptwise.web import PROOF_HEADER, create_app
 
 
 @pytest.fixture
@@ -41,6 +44,35 @@ def test_says_which_database_it_serves(running, tmp_path):
     db, local = running
     assert server.is_serving(local.url, db)
     assert not server.is_serving(local.url, tmp_path / "someone-else.db")
+
+
+def test_a_stranger_cannot_pretend_to_have_your_database(running, tmp_path):
+    """Knowing where your database is isn't enough: only its own Keptwise can answer."""
+    db, _ = running
+
+    class Pretender(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header(PROOF_HEADER, hashlib.sha256(str(db).encode()).hexdigest())
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *_):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Pretender) as fake:
+        threading.Thread(target=fake.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{fake.server_port}/"
+        assert server.is_running(url)
+        assert not server.is_serving(url, db)
+        fake.shutdown()
+
+
+def test_a_port_in_use_is_an_ordinary_error(running, tmp_path):
+    _, local = running
+    port = int(local.url.rstrip("/").rsplit(":", 1)[1])
+    with pytest.raises(OSError, match=str(port)):
+        server.LocalServer(create_app(tmp_path / "other.db"), port=port)
 
 
 def test_nothing_running_serves_nothing(tmp_path):

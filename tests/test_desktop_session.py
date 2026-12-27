@@ -1,5 +1,7 @@
 """What the desktop app does behind its buttons, without a window."""
 
+import socket
+import threading
 import urllib.request
 
 import pytest
@@ -94,3 +96,42 @@ def test_close_stops_everything(session):
     urls = [session.open(), session.open_demo()]
     session.close()
     assert not any(server.is_running(url) for url in urls)
+
+
+def test_demo_never_replaces_your_data_whatever_its_called(tmp_path):
+    db = tmp_path / "demo.db"
+    session = Session(db, port=server.choose_port(0), demo_port=server.choose_port(0))
+    try:
+        session.open()
+        conn = storage.connect(db)
+        with conn:
+            storage.set_setting(conn, "bank_name", "Mine")
+        session.open_demo()
+        assert storage.get_setting(conn, "bank_name") == "Mine"
+        assert conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 0
+        conn.close()
+    finally:
+        session.close()
+
+
+def test_moves_on_when_another_program_has_the_port(tmp_path):
+    """Something that isn't a web server at all."""
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+
+        def answer():
+            while True:
+                try:
+                    client, _ = other.accept()
+                except OSError:
+                    return
+                with client:
+                    client.recv(1024)
+                    client.sendall(b"SSH-2.0-x\r\n")
+
+        threading.Thread(target=answer, daemon=True).start()
+        session = Session(tmp_path / "keptwise.db", port=port)
+        try:
+            assert "Set up Keptwise" in fetch(session.open())
+        finally:
+            session.close()

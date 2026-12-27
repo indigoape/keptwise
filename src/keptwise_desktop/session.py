@@ -49,7 +49,7 @@ class Session:
         if self._demo and self._demo.running:
             return self._demo.url
         url = _address(self._demo_port)
-        if is_serving(url, self.db_path.with_name("demo.db")):
+        if is_serving(url, demo.demo_path(self.db_path)):
             return url
         path = demo.fresh_path(self.db_path)
         conn = storage.connect(path)

@@ -2,6 +2,7 @@
 
 import asyncio
 import locale
+import sqlite3
 import sys
 
 import pytest
@@ -63,6 +64,22 @@ def test_a_problem_is_shown_not_hidden(app, monkeypatch, opened):
     app.open_button.on_press()
     assert "disk full" in str(shown[0])
     assert opened == []
+
+
+def test_a_failed_password_reset_is_shown(app, monkeypatch):
+    shown = []
+
+    async def dialog(box):
+        shown.append(type(box).__name__)
+        return True
+
+    def fail():
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(app, "dialog", dialog)
+    monkeypatch.setattr(app.session, "reset_password", fail)
+    app.loop.run_until_complete(app._reset_password(None))
+    assert shown == ["ConfirmDialog", "ErrorDialog"]
 
 
 def test_dates_are_read_the_same_as_on_the_command_line(app):

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hmac
+import http.client
 import logging
+import secrets
 import socket
 import sys
 import threading
@@ -13,7 +16,8 @@ from pathlib import Path
 from flask import Flask
 from werkzeug.serving import make_server
 
-from .web import DATABASE_HEADER, database_tag
+from . import db as storage
+from .web import PROOF_HEADER, proof
 
 LOCAL_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765  # 5000 clashes with AirPlay Receiver on macOS
@@ -41,7 +45,10 @@ class LocalServer:
         self._finished = threading.Event()
         flask_app.before_request(self._touch)
         flask_app.config["SHUTDOWN"] = self.stop
-        self._server = make_server(host, port, flask_app, threaded=True)
+        try:
+            self._server = make_server(host, port, flask_app, threaded=True)
+        except SystemExit as exc:  # how Werkzeug reports a port it can't use
+            raise OSError(f"Port {port} is already in use, or can't be used.") from exc
 
     @property
     def running(self) -> bool:
@@ -84,23 +91,35 @@ def url_host(host: str) -> str:
 
 def is_running(url: str) -> bool:
     """Whether Keptwise answers at ``url``."""
-    return _health(url) is not None
+    return _ask(url, "") is not None
 
 
 def is_serving(url: str, db_path: Path | str) -> bool:
     """Whether Keptwise answers at ``url`` with this very database.
 
-    Another account on this computer may be running its own on the usual port.
+    Another account on this computer may be using the usual port, so it has to prove it
+    can read the database.
     """
-    return _health(url) == database_tag(db_path)
-
-
-def _health(url: str) -> str | None:
-    """The database tag of the Keptwise at ``url`` ("" before 1.4), or None."""
+    if not Path(db_path).exists():
+        return False
+    conn = storage.connect(db_path)
     try:
-        with urllib.request.urlopen(url + "healthz", timeout=1) as response:
-            return response.headers.get(DATABASE_HEADER, "") if response.read() == b"ok" else None
-    except OSError:
+        secret = storage.get_setting(conn, "secret_key")
+    finally:
+        conn.close()
+    if not secret:
+        return False  # never been served
+    challenge = secrets.token_hex(16)
+    answer = _ask(url, challenge)
+    return answer is not None and hmac.compare_digest(answer, proof(secret, challenge))
+
+
+def _ask(url: str, challenge: str) -> str | None:
+    """The proof given by the Keptwise at ``url`` ("" from older versions), or None."""
+    try:
+        with urllib.request.urlopen(f"{url}healthz?challenge={challenge}", timeout=1) as response:
+            return response.headers.get(PROOF_HEADER, "") if response.read() == b"ok" else None
+    except (OSError, http.client.HTTPException):  # nothing there, or not a web server
         return None
 
 

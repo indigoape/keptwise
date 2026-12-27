@@ -5,6 +5,9 @@
 - A desktop app for Mac, Windows, and Ubuntu 24.04 or Linux Mint 22: download it and
   double-click, with no terminal. It uses the same data as `keptwise serve`.
 - The app can try the made-up data, and reset a forgotten password from its **Help** menu.
+- Using the demo no longer logs you out of your own Keptwise. If you use a password, you'll
+  need to log in again once after updating.
+- `keptwise serve` says so plainly when its port is already in use.
 - Fixed an error page when the transactions address had an unexpected extra part.
 
 ## 1.3.0 (2026-10-21)

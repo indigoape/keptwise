@@ -47,7 +47,7 @@ class KeptwiseApp(toga.App):
         window.content = toga.Box(
             style=Pack(direction="column", margin=20),
             children=[
-                toga.Label("Keptwise is running", style=Pack(font_size=15, font_weight="bold")),
+                toga.Label("Keptwise", style=Pack(font_size=15, font_weight="bold")),
                 toga.Label(
                     "It opens in your web browser. Keep this window open\n"
                     "while you use it, and close it when you\u2019re done.",
@@ -102,9 +102,17 @@ class KeptwiseApp(toga.App):
         )
         if not sure:
             return
-        removed = self.session.reset_password()
+        try:
+            removed = self.session.reset_password()
+        except (OSError, sqlite3.Error) as problem:
+            # Toga's types wrongly say the answer has to be awaited too, here and below.
+            await self.dialog(  # ty: ignore[unused-coroutine]
+                toga.ErrorDialog(
+                    "The password is still set", f"It couldn\u2019t be removed: {problem}"
+                )
+            )
+            return
         message = "Password removed." if removed else "There\u2019s no password to remove."
-        # Toga's types wrongly say the answer has to be awaited too.
         await self.dialog(  # ty: ignore[unused-coroutine]
             toga.InfoDialog("Reset password", message)
         )
