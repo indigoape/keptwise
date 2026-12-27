@@ -7,6 +7,8 @@ import hmac
 import ipaddress
 import secrets
 import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -26,8 +28,16 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 # Sent by /healthz, so the desktop app can tell its own Keptwise from another account's.
 PROOF_HEADER = "Keptwise-Proof"
 
-# Pages that work without logging in. /shutdown only answers this computer.
-OPEN_ENDPOINTS = {"main.login", "main.healthz", "main.shutdown", "static"}
+# Pages that work without logging in. /shutdown and /desktop/show only answer this computer.
+OPEN_ENDPOINTS = {"main.login", "main.healthz", "main.shutdown", "main.desktop_show", "static"}
+
+
+@dataclass
+class Desktop:
+    """What the pages can ask the desktop app's window to do."""
+
+    show: Callable[[], None] | None = None
+    open_demo: Callable[[], None] | None = None
 
 
 def is_loopback(address: str | None) -> bool:
@@ -56,13 +66,13 @@ def create_app(
     *,
     testing: bool = False,
     allow_network: bool = False,
-    desktop: bool = False,
+    desktop: Desktop | None = None,
 ) -> Flask:
     """Make the app.
 
     ``allow_network`` lets other devices connect (``keptwise serve --allow-network``).
     They always have to log in, and are refused while no password is set. ``desktop``
-    words help for people using the desktop app rather than a terminal.
+    is set in the desktop app, whose window the pages are shown in.
     """
     app = Flask(__name__)
     app.config.update(

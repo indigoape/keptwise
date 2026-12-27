@@ -5,6 +5,11 @@
 <section class="setup">
   <h1>Set up Keptwise</h1>
   <p class="setup-lede">A couple of questions, then import your first statement. You can change all of this later in Settings.</p>
+  {% if config.DESKTOP and config.DESKTOP.open_demo %}
+  <form method="post" action="{{ url_for('main.desktop_demo') }}" class="setup-demo">
+    <p>Just looking? <button class="button small" type="submit">Try it with made-up data</button></p>
+  </form>
+  {% endif %}
 
   <form method="post" action="{{ url_for('main.setup') }}" class="setup-form" data-settings>
     <section class="setup-step" aria-labelledby="bank-title">

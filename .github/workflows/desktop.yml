@@ -48,7 +48,7 @@ jobs:
           python3 packaging/check_app.py started
           ls "$HOME/Library/Application Support/Keptwise/keptwise.db"
           sleep 5
-          open /Applications/Keptwise.app  # bring it in front of the browser
+          open /Applications/Keptwise.app  # a second start brings the window forward
           sleep 3
           screencapture -x window-mac.png || true
           osascript -e 'quit app id "dev.indigoape.keptwise-desktop"'
@@ -88,8 +88,6 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Get-Item "$env:APPDATA\Keptwise\keptwise.db"
           Start-Sleep 5
-          Stop-Process -Name msedge -Force -ErrorAction SilentlyContinue  # it covers the window
-          Start-Sleep 1
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
@@ -130,7 +128,7 @@ jobs:
           export DISPLAY=:99
           sleep 2
           openbox &
-          BROWSER=true /usr/bin/keptwise-desktop 2>&1 | tee app.log &
+          /usr/bin/keptwise-desktop 2>&1 | tee app.log &
           python3 packaging/check_app.py started
           ls ~/.local/share/keptwise/keptwise.db
           wmctrl -c Keptwise

@@ -3,8 +3,9 @@
 ## Unreleased
 
 - A desktop app for Mac, Windows, and Ubuntu 24.04 or Linux Mint 22: download it and
-  double-click, with no terminal. It uses the same data as `keptwise serve`.
-- The app can try the made-up data, and reset a forgotten password from its **Help** menu.
+  double-click, with no terminal and no browser. It uses the same data as `keptwise serve`.
+- Its **Help** menu opens the made-up data in a separate window, resets a forgotten
+  password and checks for updates.
 - Using the demo no longer logs you out of your own Keptwise. If you use a password, you'll
   need to log in again once after updating.
 - `keptwise serve` says so plainly when its port is already in use.

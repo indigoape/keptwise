@@ -3,12 +3,13 @@
 import socket
 import threading
 import urllib.request
+from pathlib import Path
 
 import pytest
 
 from keptwise import auth, server
 from keptwise import db as storage
-from keptwise.web import create_app
+from keptwise.web import Desktop, create_app
 from keptwise_desktop.session import Session
 
 
@@ -86,10 +87,26 @@ def test_reset_password(session, tmp_path):
     conn = storage.connect(tmp_path / "keptwise.db")
     auth.set_password(conn, "correct horse")
     assert "Reset password" in fetch(session.open())  # the login page says how
-    assert session.reset_password()
-    assert not auth.has_password(conn)
-    assert not session.reset_password()
+    assert session.has_password()
+    session.reset_password()
+    assert not session.has_password()
     conn.close()
+
+
+def test_the_pages_cannot_control_a_window_there_isnt(session, tmp_path):
+    """In a browser, or for the demo's own pages."""
+    client = create_app(tmp_path / "browser.db").test_client()
+    for path in ("show", "demo", "reminder"):
+        assert client.post(f"/desktop/{path}").status_code == 404
+    assert "made-up data" not in client.get("/setup").get_data(as_text=True)
+
+
+def test_reminder_opens_in_the_computers_calendar(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("click.launch", opened.append)
+    client = create_app(tmp_path / "k.db", desktop=Desktop()).test_client()
+    assert client.post("/desktop/reminder").status_code == 204
+    assert "BEGIN:VCALENDAR" in Path(opened[0]).read_text()
 
 
 def test_close_stops_everything(session):

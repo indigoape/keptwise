@@ -13,23 +13,28 @@ do that, and showing it to finance bloggers waits on this.
 |---|---|
 | Python and the app in one bundle | [Briefcase](https://briefcase.beeware.org/) (BSD) |
 | Installers: Mac DMG, Windows MSI, Linux .deb | Briefcase |
-| A window to open and close it | [Toga](https://toga.beeware.org/) (BSD), native on each system |
-| Pages, charts, file pickers, downloads | the web app as it is, in the normal browser |
+| Its own window, file pickers, downloads | [pywebview](https://pywebview.flowrl.com/) (BSD), using each system's own web view |
+| Pages and charts | the web app as it is |
 | Building on Mac, Windows and Linux | GitHub Actions |
 | Hosting the downloads | GitHub releases |
-| Gap, ours | `keptwise_desktop`: start the server, open the browser, stop on close |
+| Gap, ours | `keptwise_desktop`: start the server, show the window, stop on close |
 
 ## Considered
 
 - **PyInstaller** makes the bundle only; each installer would be a further tool.
-- **pywebview** would show the pages in its own window, but then file pickers, downloads and
-  links behave differently on each system.
-- **No window, only a background server:** nothing to click to get it back or to stop it.
+- **A small control window, with the pages in the normal browser.** Built first. It worked,
+  but it's two windows for one app, and closing the wrong one is easy.
+- **Toga's web view** has no downloads.
+- **Electron or Tauri** would add a second language and, for Electron, a whole browser to
+  download and keep up to date.
 
 ## Consequences
 
-- The PyPI package is unchanged. It doesn't include the window or Toga.
+- The PyPI package is unchanged. It doesn't include the window or pywebview.
 - The app and `keptwise serve` use the same data folder, so people can switch.
+- Windows 10 without Microsoft's WebView2, or Linux without WebKit, can't draw the pages.
+  Keptwise then opens in the browser and stops after 30 minutes unused.
+- Starting the app again brings its window to the front.
 - The app only joins a Keptwise that's already running if it has the same database, so two
   accounts on one computer never see each other's data.
 - The files aren't signed yet, so Mac and Windows warn before the first start. Signing needs

@@ -76,7 +76,7 @@ class LocalServer:
         """Ask it to stop, without waiting: a request being answered may be what's asking."""
         threading.Thread(target=self._server.shutdown, daemon=True).start()
 
-    def wait(self, timeout: float = 5) -> None:
+    def wait(self, timeout: float | None = 5) -> None:
         """Wait until it has stopped."""
         self._finished.wait(timeout)
 
@@ -116,6 +116,16 @@ def is_serving(url: str, db_path: Path | str) -> bool:
     challenge = secrets.token_hex(16)
     answer = _ask(url, challenge)
     return answer is not None and hmac.compare_digest(answer, proof(secret, challenge))
+
+
+def ask_to_show(url: str) -> bool:
+    """Ask the desktop app at ``url`` to show its window. False if it has none."""
+    request = urllib.request.Request(url + "desktop/show", method="POST")
+    try:
+        _DIRECT.open(request, timeout=5).close()
+    except (OSError, http.client.HTTPException):
+        return False
+    return True
 
 
 def _ask(url: str, challenge: str) -> str | None:

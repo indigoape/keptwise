@@ -30,9 +30,9 @@ Download the file for your computer and open it. There's nothing else to install
 | **Windows** | [Keptwise-windows.msi](https://github.com/indigoape/keptwise/releases/latest/download/Keptwise-windows.msi) | Open it and follow the steps |
 | **Ubuntu 24.04, Linux Mint 22** | [Keptwise-linux.deb](https://github.com/indigoape/keptwise/releases/latest/download/Keptwise-linux.deb) | Open it and choose Install |
 
-Start Keptwise like any other app. A small window appears and Keptwise opens in your web
-browser. Close the window when you're done. To look around first, choose **Try it with
-made-up data**: it's kept apart from your own.
+Start Keptwise like any other app, and close its window when you're done. To look around
+first, choose **Try it with made-up data**: it opens in a window of its own, and it's kept
+apart from your data.
 
 ### The first time you open it
 
@@ -47,7 +47,7 @@ you downloaded it from the links above.
 
 ### Updating
 
-In the Keptwise window, choose **Help**, then **Check for updates**. Download the new file and
+Choose **Help**, then **Check for updates**. Download the new file and
 install it over the old one. Your data stays where it is.
 
 ### With a terminal, on any system

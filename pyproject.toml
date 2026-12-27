@@ -37,12 +37,8 @@ keptwise = "keptwise.cli:app"
 bookkeeping = "keptwise.cli:app"
 
 [dependency-groups]
-# For checking and testing the desktop app without drawing it. The app itself gets the
-# real Toga from [tool.briefcase], never the PyPI package.
-desktop = [
-    "toga-core==0.6.0; python_version >= '3.11'",
-    "toga-dummy==0.6.0; python_version >= '3.11'",
-]
+# The desktop app's window. Listed again under [tool.briefcase]; never in the PyPI package.
+desktop = ["pywebview==6.2.1"]
 dev = [
     { include-group = "desktop" },
     "hypothesis>=6.168.5",
@@ -80,11 +76,13 @@ icon = "src/keptwise_desktop/resources/keptwise"
 
 [tool.briefcase.app.keptwise-desktop.macOS]
 universal_build = true
-requires = ["toga-cocoa==0.6.0"]
+requires = ["pywebview==6.2.1"]
+# Our pages are plain http, but only ever on this computer.
+info."NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
 info."LSApplicationCategoryType" = "public.app-category.finance"
 
 [tool.briefcase.app.keptwise-desktop.windows]
-requires = ["toga-winforms==0.6.0"]
+requires = ["pywebview==6.2.1"]
 # Only for you, so it doesn't need an administrator.
 system_installer = false
 use_full_install_path = false
@@ -92,12 +90,13 @@ create_desktop_shortcut = true
 installer_completion_launch_app = true
 
 [tool.briefcase.app.keptwise-desktop.linux]
-requires = ["toga-gtk==0.6.0"]
+requires = ["pywebview==6.2.1", "PyGObject==3.58.2"]
 
 [tool.briefcase.app.keptwise-desktop.linux.system.debian]
 system_requires = ["libcairo2-dev", "libgirepository-2.0-dev"]
 system_runtime_requires = [
     "gir1.2-gtk-3.0",
+    "gir1.2-webkit2-4.1",
     "libgirepository-2.0-0",
     "libcanberra-gtk3-module",
 ]

@@ -5,9 +5,12 @@ from __future__ import annotations
 import csv
 import io
 import re
+import tempfile
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlencode
 
+import click
 from flask import (
     Blueprint,
     Response,
@@ -142,6 +145,38 @@ def shutdown():
         abort(404)
     stop()
     return "stopping"
+
+
+def _desktop():
+    """The desktop app's window. 404 in a browser."""
+    return current_app.config["DESKTOP"] or abort(404)
+
+
+@bp.post("/desktop/show")
+def desktop_show():
+    """Used when the app is started again while it's open. Local requests only."""
+    show = _desktop().show
+    if not is_loopback(request.remote_addr) or show is None:
+        abort(404)
+    show()
+    return "", 204
+
+
+@bp.post("/desktop/demo")
+def desktop_demo():
+    open_demo = _desktop().open_demo or abort(404)
+    open_demo()
+    return "", 204
+
+
+@bp.post("/desktop/reminder")
+def desktop_reminder():
+    """Open the reminder in the computer's calendar, as a browser would."""
+    _desktop()
+    path = Path(tempfile.mkdtemp(prefix="keptwise-")) / "keptwise-reminder.ics"
+    path.write_bytes(reminder_ics().get_data())
+    click.launch(str(path))
+    return "", 204
 
 
 # -------------------------------------------------------------------- password & login

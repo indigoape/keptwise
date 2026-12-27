@@ -66,15 +66,16 @@ databases may be at any earlier version.
 
 ## The desktop app
 
-`src/keptwise_desktop` is a small window around the web app
+`src/keptwise_desktop` shows the web app in its own window
 ([why](docs/decisions/0001-desktop-app.md)). Run it with:
 
 ```sh
-uv run --python 3.13 --with toga python -m keptwise_desktop
+uv run python -m keptwise_desktop
 ```
 
-On Linux, first install
-[Toga's system packages](https://toga.beeware.org/en/stable/reference/platforms/linux/gtk/).
+On Linux, that opens the browser unless
+[pywebview's system packages](https://pywebview.flowrl.com/guide/installation.html) are
+installed.
 
 Every pull request builds the Mac, Windows and Linux files and checks they start
 (`.github/workflows/desktop.yml`). They're attached to the run, to download and try.
