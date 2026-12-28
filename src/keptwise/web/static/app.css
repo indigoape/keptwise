@@ -197,6 +197,7 @@ span.step { color: var(--line-strong); }
 .setup { max-width: 52rem; padding-top: 4vh; }
 .setup h1 { font-family: var(--serif); font-size: clamp(30px, 4vw, 40px); font-weight: 600; line-height: 1.15; }
 .setup-lede { color: var(--ink-2); font-size: 17px; margin: 10px 0 28px; }
+.setup-demo { margin: -12px 0 24px; }
 .setup-step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 18px; box-shadow: var(--shadow); }
 .setup-step h2 { font-size: 17px; margin-bottom: 4px; }
 .setup-step > .hint { margin-bottom: 14px; }
@@ -470,7 +471,7 @@ label.check { display: flex; align-items: center; gap: 6px; font-weight: 500; co
 .preview { font-size: 13px; color: var(--ink-2); min-height: 1em; }
 .preview ul { margin: 6px 0 0; padding-left: 16px; }
 .preview .warn { color: var(--over); }
-.form-actions { display: flex; gap: 8px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stack-form { display: grid; gap: 12px; justify-items: start; }
 .stack-form label { width: 100%; }
 

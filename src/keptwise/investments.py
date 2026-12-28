@@ -10,6 +10,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 
+from .db import inserted_id
 from .rules import categorise
 
 SHARE_TOLERANCE = 0.005  # shares must add to 100% (±0.5%)
@@ -103,7 +104,7 @@ def save_platforms(conn: sqlite3.Connection, platforms: list[Platform]) -> int:
         ).fetchone()
         if clash:
             raise SettingsProblem(f"There's already a category called {p.name.strip()}.")
-        if p.id in existing:
+        if p.id is not None and p.id in existing:
             conn.execute(
                 "UPDATE categories SET name = ?, invest_share = ?, url = ?, is_isa = ? "
                 "WHERE id = ?",
@@ -111,11 +112,12 @@ def save_platforms(conn: sqlite3.Connection, platforms: list[Platform]) -> int:
             )
             cid = p.id
         else:
-            cid = conn.execute(
+            cur = conn.execute(
                 "INSERT INTO categories(name, bucket, invest_share, url, is_isa) "
                 "VALUES (?, 'investment', ?, ?, ?)",
                 (p.name.strip(), p.share, normalise_url(p.url), int(p.is_isa)),
-            ).lastrowid
+            )
+            cid = inserted_id(cur)
         keep.add(cid)
         _set_patterns(conn, cid, p.patterns)
     for cid in existing - keep:

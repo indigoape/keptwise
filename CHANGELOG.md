@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- A desktop app for Mac, Windows, and Ubuntu 24.04 or Linux Mint 22: download it and
+  double-click, with no terminal and no browser. It uses the same data as `keptwise serve`.
+- In the app, the made-up data opens in a window of its own, the login page can reset a
+  forgotten password, and Settings says which version you have and where to update.
+- Using the demo no longer logs you out of your own Keptwise. If you use a password, you'll
+  need to log in again once after updating.
+- `keptwise serve` says so plainly when its port is already in use.
+- Fixed an error page when the transactions address had an unexpected extra part.
+- `keptwise serve` no longer opens your browser when its port is taken by another program.
+
 ## 1.3.0 (2026-10-21)
 
 - An optional password. Setup offers one, and Settings can add, change or remove it.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import threading
-import time
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -18,8 +17,7 @@ from .importer import ImportProblem, import_path
 from .money import fmt
 from .rules import categorise
 from .seed import seed
-
-DEFAULT_PORT = 8765  # 5000 clashes with AirPlay Receiver on macOS
+from .server import DEFAULT_PORT, DEMO_PORT, LocalServer, is_running, url_host
 
 
 def _connect(db_path: str | None, *, backup: bool = False):
@@ -99,7 +97,7 @@ def serve(
             )
     # Open the browser at this computer's own address even when listening on all of them.
     local_host = {"0.0.0.0": "127.0.0.1", "": "127.0.0.1", "::": "::1"}.get(host, host)
-    url = f"http://{_url_host(local_host)}:{port}/"
+    url = f"http://{url_host(local_host)}:{port}/"
     if is_running(url):
         click.echo(f"Keptwise is already running at {url}")
         if not no_browser:
@@ -117,50 +115,28 @@ def serve(
         )
         lan = _lan_address() if host in ("0.0.0.0", "::", "") else host
         if lan:
-            click.echo(f"From another device, open http://{_url_host(lan)}:{port}/")
-    if not no_browser:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+            click.echo(f"From another device, open http://{url_host(lan)}:{port}/")
+
+    def open_browser_soon() -> None:
+        if not no_browser:
+            threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+
     if debug:
+        open_browser_soon()
         click.secho(f"Keptwise is running at {url}  (Ctrl+C to stop)", fg="green")
         flask_app.run(host=host, port=port, debug=True, use_reloader=True)
         return
 
-    import logging
-
-    from werkzeug.serving import make_server
-
-    logging.getLogger("werkzeug").setLevel(logging.WARNING)  # no per-request log lines
-    server = make_server(host, port, flask_app, threaded=True)
-    last_used = [time.monotonic()]
-
-    @flask_app.before_request
-    def _touch() -> None:
-        last_used[0] = time.monotonic()
-
-    def stop() -> None:
-        threading.Thread(target=server.shutdown, daemon=True).start()
-
-    flask_app.config["SHUTDOWN"] = stop
-    if idle_timeout > 0:
-
-        def watch() -> None:
-            while True:
-                time.sleep(15)
-                if time.monotonic() - last_used[0] > idle_timeout * 60:
-                    server.shutdown()
-                    return
-
-        threading.Thread(target=watch, daemon=True).start()
-
+    try:
+        server = LocalServer(flask_app, host=host, port=port, idle_timeout=idle_timeout * 60)
+    except OSError as exc:
+        raise click.ClickException(f"{exc} Try another with --port.") from exc
+    open_browser_soon()
     stops = f", stops after {idle_timeout} min unused" if idle_timeout else ""
     click.secho(f"Keptwise is running at {url}  (Ctrl+C to stop{stops})", fg="green")
     with contextlib.suppress(KeyboardInterrupt):
-        server.serve_forever()
+        server.run()
     click.echo("Keptwise stopped.")
-
-
-def _url_host(host: str) -> str:
-    return f"[{host}]" if ":" in host else host
 
 
 def _lan_address() -> str | None:
@@ -173,14 +149,6 @@ def _lan_address() -> str | None:
             return s.getsockname()[0]
     except OSError:
         return None
-
-
-def is_running(url: str) -> bool:
-    try:
-        with urllib.request.urlopen(url + "healthz", timeout=1) as response:
-            return response.read() == b"ok"
-    except OSError:
-        return False
 
 
 @app.command()
@@ -306,7 +274,7 @@ def recategorise(ctx: click.Context) -> None:
 
 @app.command()
 @click.option("--months", default=12, show_default=True, help="How many months to make up.")
-@click.option("--port", default=DEFAULT_PORT + 1, show_default=True)
+@click.option("--port", default=DEMO_PORT, show_default=True)
 @click.option("--no-serve", is_flag=True, help="Only create the demo database.")
 @click.option("--no-browser", is_flag=True, help="Don't open a browser tab.")
 @click.pass_context
@@ -318,13 +286,9 @@ def demo(ctx: click.Context, months: int, port: int, no_serve: bool, no_browser:
     from . import demo as demo_data
 
     # Only an explicit --db is honoured here: KEPTWISE_DB points at your real data.
-    explicit = ctx.parent.get_parameter_source("db_path") == ParameterSource.COMMANDLINE
-    if explicit:
-        path = Path(ctx.obj["db"])
-    else:
-        path = storage.default_db_path().parent / "demo.db"
-        for old in (path, path.with_name(path.name + "-journal")):
-            old.unlink(missing_ok=True)  # always start the demo afresh
+    explicit = ctx.find_root().get_parameter_source("db_path") == ParameterSource.COMMANDLINE
+    # Our own demo always starts afresh.
+    path = Path(ctx.obj["db"]) if explicit else demo_data.fresh_path(storage.default_db_path())
     conn = _connect(str(path))
     try:
         added = demo_data.build(conn, months=months)

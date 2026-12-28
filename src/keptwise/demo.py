@@ -10,6 +10,7 @@ from __future__ import annotations
 import random
 import sqlite3
 from datetime import date, timedelta
+from pathlib import Path
 
 from .db import set_setting
 from .importer import ParsedTransaction, import_transactions
@@ -25,6 +26,20 @@ EATING = ["GREGGS PLC", "COSTA COFFEE", "NANDOS NEWTOWN", "THE OLD OAK PUB", "PR
 SHOPPING = ["AMAZON.CO.UK*AB12CD", "ARGOS LTD", "BOOTS 0423", "PRIMARK NEWTOWN", "IKEA LTD"]
 TRANSPORT = ["STAGECOACH BUS", "TRAINLINE.COM", "GWR TICKETS", "UBER *TRIP"]
 OUTINGS = ["ODEON CINEMAS", "TICKETMASTER UK", "NATIONAL TRUST", "BOWLING WORLD"]
+
+
+def demo_path(beside: Path) -> Path:
+    """Where the demo's database goes. Never ``beside`` itself, whatever that's called."""
+    clash = beside.name.lower() == "demo.db"
+    return beside.with_name("keptwise-demo.db" if clash else "demo.db")
+
+
+def fresh_path(beside: Path) -> Path:
+    """The demo's own database, next to yours, with any earlier demo cleared."""
+    path = demo_path(beside)
+    for old in (path, path.with_name(path.name + "-journal")):
+        old.unlink(missing_ok=True)
+    return path
 
 
 def months_back(today: date, count: int) -> list[date]:

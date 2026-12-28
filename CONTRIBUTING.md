@@ -12,8 +12,8 @@ request, you agree that your contribution is released under the same licence.
 git clone https://github.com/indigoape/keptwise.git
 cd keptwise
 uv run pytest            # 100+ tests, a few seconds
-uv run ruff check .      # lint
-uv run ruff format .     # format
+uvx prek run --all-files # lint, format and type checks
+uvx prek install         # run those on each commit
 uv run keptwise demo     # the app with made-up data
 ```
 
@@ -63,6 +63,30 @@ the ISA, so we can agree on a design.
 The schema is upgraded with `PRAGMA user_version` (see `MIGRATIONS` in `db.py`). Add a
 new migration at the end of the list. Never edit or remove an existing one: people's
 databases may be at any earlier version.
+
+## The desktop app
+
+`src/keptwise_desktop` shows the web app in its own window
+([why](docs/decisions/0001-desktop-app.md)). Run it with:
+
+```sh
+uv run python -m keptwise_desktop
+```
+
+On Linux, that opens the browser unless
+[pywebview's system packages](https://pywebview.flowrl.com/guide/installation.html) are
+installed.
+
+Every pull request builds the Mac, Windows and Linux files and checks they start
+(`.github/workflows/desktop.yml`). They're attached to the run, to download and try.
+
+## Releasing
+
+1. Move the changelog's `Unreleased` section under the new version, and change `version` in
+   `pyproject.toml` (then run `uv lock`).
+2. Once that's merged, publish a GitHub release tagged with the version, such as `v1.4.0`.
+3. PyPI is updated, and the desktop files are added to the release. They take up to about 15
+   minutes, and until then the README's download links don't work.
 
 ## Style
 

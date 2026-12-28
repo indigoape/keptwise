@@ -5,8 +5,13 @@ from __future__ import annotations
 import csv
 import io
 import re
+import tempfile
+import threading
 from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import urlencode
 
+import click
 from flask import (
     Blueprint,
     Response,
@@ -36,7 +41,7 @@ from ..rules import (
     suggest_pattern,
     validate_pattern,
 )
-from . import get_db, is_loopback
+from . import PROOF_HEADER, get_db, is_loopback, proof
 from .charts import Bar
 
 bp = Blueprint("main", __name__)
@@ -109,7 +114,7 @@ def _ics_text(text: str) -> str:
 
 @bp.get("/reminder.ics")
 def reminder_ics():
-    """A repeating event on the 1st of each month at 6pm, for Apple Calendar."""
+    """A repeating event on the 1st of each month at 6pm, for your calendar."""
     today = date.today()
     first = date(today.year + (today.month == 12), today.month % 12 + 1, 1)
     body = REMINDER_ICS.format(
@@ -127,7 +132,8 @@ def reminder_ics():
 
 @bp.get("/healthz")
 def healthz():
-    return "ok"
+    challenge = request.args.get("challenge", "")
+    return "ok", {PROOF_HEADER: proof(str(current_app.secret_key), challenge)}
 
 
 @bp.post("/shutdown")
@@ -140,6 +146,47 @@ def shutdown():
         abort(404)
     stop()
     return "stopping"
+
+
+def _desktop():
+    """The desktop app's window. 404 in a browser."""
+    return current_app.config["DESKTOP"] or abort(404)
+
+
+@bp.post("/desktop/show")
+def desktop_show():
+    """Used when the app is started again while it's open. Local requests only."""
+    show = _desktop().show
+    if not is_loopback(request.remote_addr) or show is None:
+        abort(404)
+    return "", 204 if show() else 503
+
+
+@bp.post("/desktop/demo")
+def desktop_demo():
+    open_demo = _desktop().open_demo or abort(404)
+    open_demo()
+    return "", 204
+
+
+@bp.post("/desktop/reset-password")
+def desktop_reset_password():
+    """Has the window ask you, without keeping the page waiting for the answer."""
+    reset = _desktop().reset_password
+    if not is_loopback(request.remote_addr) or reset is None:
+        abort(404)
+    threading.Thread(target=reset, daemon=True).start()
+    return "", 204
+
+
+@bp.post("/desktop/reminder")
+def desktop_reminder():
+    """Open the reminder in the computer's calendar, as a browser would."""
+    _desktop()
+    path = Path(tempfile.mkdtemp(prefix="keptwise-")) / "keptwise-reminder.ics"
+    path.write_bytes(reminder_ics().get_data())
+    click.launch(str(path))
+    return "", 204
 
 
 # -------------------------------------------------------------------- password & login
@@ -480,7 +527,7 @@ def transactions():
         # Open on the latest month; "All months" is an explicit choice (month=all).
         args = request.args.to_dict()
         args["month"] = all_months[-1]
-        return redirect(url_for("main.transactions", **args))
+        return redirect(url_for("main.transactions") + "?" + urlencode(args))
     sql, params = _transaction_query(request.args)
     rows = conn.execute(sql, params).fetchall()
     categories, grouped = _categories(conn)
@@ -493,6 +540,7 @@ def transactions():
         categories=categories,
         grouped=grouped,
         args=request.args,
+        csv_url=url_for("main.transactions_csv") + "?" + urlencode(request.args.to_dict()),
     )
 
 
@@ -880,7 +928,11 @@ def merge_category(category_id: int):
             "SELECT id, name FROM categories WHERE id IN (?, ?)", (category_id, target_id or 0)
         )
     }
-    if category_id not in names or target_id not in names or target_id == category_id:
+    if (
+        target_id is None
+        or not {category_id, target_id} <= names.keys()
+        or target_id == category_id
+    ):
         flash("Choose a different category to merge into.", "error")
         return redirect(url_for("main.rules_page"))
     with conn:

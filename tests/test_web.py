@@ -123,6 +123,17 @@ def test_transactions_defaults_to_latest_month(client, may_csv):
     assert "month=2026-05" in res.headers["Location"]
 
 
+def test_transactions_redirect_keeps_odd_query_arguments_as_plain_text(client, may_csv):
+    upload(client, may_csv)
+    res = client.get("/transactions?endpoint=x&_external=1&q=a%26b")
+    assert res.status_code == 302
+    assert res.headers["Location"].startswith("/transactions?")
+    assert "q=a%26b" in res.headers["Location"]
+    page = client.get(res.headers["Location"])
+    assert page.status_code == 200
+    assert "/transactions.csv?endpoint=x" in page.text
+
+
 def test_unknown_month_404(client, may_csv):
     upload(client, may_csv)
     assert client.get("/months/2030-01").status_code == 404

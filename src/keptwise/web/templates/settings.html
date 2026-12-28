@@ -67,4 +67,19 @@
   <div class="panel-head"><h2 id="data-title">Your data</h2></div>
   <p class="data-path">Everything is stored on this computer in <code>{{ db_path }}</code>. A copy is saved in the <code>backups</code> folder next to it once a day.</p>
 </section>
+
+{% if config.DESKTOP %}
+<section class="panel" aria-labelledby="app-title">
+  <div class="panel-head">
+    <h2 id="app-title">This app</h2>
+    <p class="hint">{% if config.DESKTOP.version %}Version {{ config.DESKTOP.version }}. {% endif %}Keptwise never goes online by itself, so look for a new version now and then. The download page opens in your browser.</p>
+  </div>
+  <div class="form-actions">
+    <a class="button" href="https://github.com/indigoape/keptwise/releases/latest" target="_blank" rel="noopener">Check for updates</a>
+    {% if config.DESKTOP.open_demo %}
+    <form method="post" action="{{ url_for('main.desktop_demo') }}"><button class="button" type="submit">Open the made-up data</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

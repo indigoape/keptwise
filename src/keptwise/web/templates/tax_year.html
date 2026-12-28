@@ -78,7 +78,7 @@
       <span class="head-figure">{{ ty.invested.get(cat.name, 0)|money }} put in{% if ty.withdrawn.get(cat.name) %}, {{ ty.withdrawn[cat.name]|money }} taken out{% endif %}</span></h2>
     <div class="actions">
       {% if cat.url %}<a class="quiet-link" href="{{ cat.url }}" target="_blank" rel="noopener">Open {{ cat.url|site_name }}&#8599;</a>{% endif %}
-      <a class="button small" href="{{ url_for('main.investment_csv', category_id=cat.id) }}" title="Every payment to and from {{ cat.name }}, all tax years">Download CSV</a>
+      <a class="button small" href="{{ url_for('main.investment_csv', category_id=cat.id) }}" download title="Every payment to and from {{ cat.name }}, all tax years">Download CSV</a>
     </div>
     {% if not cat.is_isa %}<p class="hint">Bank payments only. For capital gains you'll also need the amounts bought and sold, which are in {{ cat.url|site_name if cat.url else 'the provider' }}'s own history.</p>{% endif %}
   </div>

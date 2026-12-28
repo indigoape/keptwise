@@ -12,3 +12,7 @@ __pycache__/
 .DS_Store
 
 dist/
+build/
+logs/
+packaging/wheels/
+.briefcase/

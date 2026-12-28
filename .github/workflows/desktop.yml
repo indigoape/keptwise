@@ -1,0 +1,170 @@
+# Builds the desktop app for macOS, Windows and Linux, then installs each one on a clean
+# machine and checks that it starts. When a GitHub release is published, the three files
+# are added to it under names that never change, so download links keep working.
+name: Desktop app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BRIEFCASE: uvx --python 3.13 briefcase==0.4.8
+  BUILD_FIRST: uvx --python 3.13 pip==26.3.1 wheel --no-deps -r packaging/build-first.txt -w packaging/wheels
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - name: Build
+        run: |
+          $BUILD_FIRST
+          $BRIEFCASE package macOS --adhoc-sign --no-input
+          mv dist/*.dmg Keptwise-mac.dmg
+      - name: Install and start it
+        run: |
+          hdiutil attach Keptwise-mac.dmg -mountpoint /tmp/keptwise
+          cp -R /tmp/keptwise/Keptwise.app /Applications/
+          hdiutil detach /tmp/keptwise
+          codesign --verify --deep --strict /Applications/Keptwise.app
+          lipo -archs /Applications/Keptwise.app/Contents/MacOS/*
+          open /Applications/Keptwise.app
+          python3 packaging/check_app.py started
+          ls "$HOME/Library/Application Support/Keptwise/keptwise.db"
+          sleep 5
+          open /Applications/Keptwise.app  # a second start brings the window forward
+          sleep 3
+          screencapture -x window-mac.png || true
+          osascript -e 'quit app id "dev.indigoape.keptwise-desktop"'
+          python3 packaging/check_app.py stopped
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: window-mac
+          path: window-mac.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Keptwise-mac
+          path: Keptwise-mac.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - name: Build
+        run: |
+          $BUILD_FIRST
+          $BRIEFCASE package windows --adhoc-sign --no-input
+          mv dist/*.msi Keptwise-windows.msi
+      - name: Install and start it
+        shell: pwsh
+        run: |
+          $install = Start-Process msiexec -ArgumentList "/i Keptwise-windows.msi /qn /l*v install.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 60; exit 1 }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Keptwise.exe | Select-Object -First 1
+          if (-not $exe) { Get-Content install.log -Tail 60; exit 1 }
+          $exe.FullName
+          $app = Start-Process $exe.FullName -PassThru
+          python packaging/check_app.py started
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item "$env:APPDATA\Keptwise\keptwise.db"
+          Start-Sleep 5
+          # A second start brings the window forward, then ends.
+          $second = Start-Process $exe.FullName -PassThru
+          if (-not $second.WaitForExit(30000)) { "A second copy stayed open."; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD\window-windows.png")
+          $app.CloseMainWindow()
+          python packaging/check_app.py stopped
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Show the app's log
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+            Where-Object FullName -Like "*Keptwise*" | ForEach-Object { $_.FullName; Get-Content $_.FullName }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: window-windows
+          path: window-windows.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Keptwise-windows
+          path: Keptwise-windows.msi
+
+  linux:
+    # A Linux package uses the system's own Python, so it only fits the release it's built
+    # for: Ubuntu 24.04, and Linux Mint 22, which is based on it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - name: Build
+        run: |
+          $BRIEFCASE package linux system --target ubuntu:noble --adhoc-sign --no-input
+          mv dist/*.deb Keptwise-linux.deb
+      - name: Install and start it
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb openbox wmctrl ./Keptwise-linux.deb
+          Xvfb :99 &
+          export DISPLAY=:99
+          sleep 2
+          openbox &
+          /usr/bin/keptwise-desktop 2>&1 | tee app.log &
+          python3 packaging/check_app.py started
+          ls ~/.local/share/keptwise/keptwise.db
+          timeout 30 bash -c 'until wmctrl -l | grep -q Keptwise; do sleep 1; done'
+          wmctrl -c Keptwise
+          python3 packaging/check_app.py stopped
+          if grep -i 'icon' app.log; then exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Keptwise-linux
+          path: Keptwise-linux.deb
+
+  release:
+    if: github.event_name == 'release'
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Keptwise-*
+          path: files
+          merge-multiple: true
+      - name: Add the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -37,7 +37,16 @@ keptwise = "keptwise.cli:app"
 bookkeeping = "keptwise.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+# The desktop app's window. Listed again under [tool.briefcase]; never in the PyPI package.
+desktop = ["pywebview==6.2.1"]
+dev = [
+    { include-group = "desktop" },
+    "hypothesis>=6.168.5",
+    "import-linter>=2.15",
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "ty>=1.5.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -49,6 +58,52 @@ only-include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproje
 [tool.hatch.build.targets.wheel]
 packages = ["src/keptwise"]
 
+# The download-and-double-click app (docs/decisions/0001-desktop-app.md). Built by
+# .github/workflows/desktop.yml. The name, version, licence, authors and dependencies come
+# from [project].
+[tool.briefcase]
+project_name = "Keptwise"
+bundle = "dev.indigoape"
+url = "https://github.com/indigoape/keptwise"
+
+[tool.briefcase.app.keptwise-desktop]
+formal_name = "Keptwise"
+description = "See where the money went, and how much to invest"
+long_description = """Import your monthly bank statement, see where the money went, and know \
+how much to invest. Everything stays on your computer."""
+sources = ["src/keptwise", "src/keptwise_desktop"]
+icon = "src/keptwise_desktop/resources/keptwise"
+
+[tool.briefcase.app.keptwise-desktop.macOS]
+universal_build = true
+requires = ["pywebview==6.2.1"]
+# Where the workflow puts the package it builds first (packaging/build-first.txt).
+requirement_installer_args = ["--find-links", "packaging/wheels"]
+# Our pages are plain http, but only ever on this computer.
+info."NSAppTransportSecurity" = { NSAllowsLocalNetworking = true }
+info."LSApplicationCategoryType" = "public.app-category.finance"
+
+[tool.briefcase.app.keptwise-desktop.windows]
+requires = ["pywebview==6.2.1"]
+requirement_installer_args = ["--find-links", "packaging/wheels"]  # as for the Mac
+# Only for you, so it doesn't need an administrator.
+system_installer = false
+use_full_install_path = false
+create_desktop_shortcut = true
+installer_completion_launch_app = true
+
+[tool.briefcase.app.keptwise-desktop.linux]
+requires = ["pywebview==6.2.1", "PyGObject==3.58.2"]
+
+[tool.briefcase.app.keptwise-desktop.linux.system.debian]
+system_requires = ["libcairo2-dev", "libgirepository-2.0-dev"]
+system_runtime_requires = [
+    "gir1.2-gtk-3.0",
+    "gir1.2-webkit2-4.1",
+    "libgirepository-2.0-0",
+    "libcanberra-gtk3-module",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"
@@ -56,6 +111,32 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ty.environment]
+python-version = "3.10"
+
+[tool.ty.src]
+include = ["src"]
+
+# Today's layers, lowest last. A lower layer never imports a higher one.
+[tool.importlinter]
+root_packages = ["keptwise", "keptwise_desktop"]
+
+[[tool.importlinter.contracts]]
+name = "layers"
+type = "layers"
+layers = [
+    "keptwise_desktop.app",
+    "keptwise_desktop.session",
+    "keptwise.cli",
+    "keptwise.server",
+    "keptwise.web",
+    "keptwise.demo | keptwise.insights",
+    "keptwise.importer | keptwise.investments | keptwise.reports | keptwise.seed | keptwise.categories | keptwise.auth",
+    "keptwise.rules",
+    "keptwise.db",
+    "keptwise.dates | keptwise.money",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
