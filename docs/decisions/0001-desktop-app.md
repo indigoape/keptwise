@@ -1,6 +1,6 @@
 # 0001: A desktop app you download and double-click
 
-Status: proposed, for Jamie to approve.
+Status: approved by Jamie, 28 December 2026.
 
 ## Why
 
